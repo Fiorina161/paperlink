@@ -293,6 +293,23 @@ func TestLibreOffice(t *testing.T) {
 	}
 }
 
+func TestIndex(t *testing.T) {
+	var warnings []string
+	o := testOptions(t, &warnings)
+	var rows []IndexRow
+	for i := range 60 {
+		rows = append(rows, IndexRow{vault.FormatID(26, i+1), "2026-12-10", "Mechanic visit, brake replacement", "Garage Dupuis", "3"})
+	}
+	rows[1].Title = strings.Repeat("A title long enough to wrap over several lines. ", 4)
+	rows[1].From = "An extremely long sender name that wraps too"
+	data, err := Index(rows, time.Date(2026, 12, 18, 0, 0, 0, 0, time.Local), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep(t, "index.pdf", data)
+	check(t, data, Letter, 2)
+}
+
 func TestMacUsesHelveticaNeue(t *testing.T) {
 	if _, err := os.Stat("/System/Library/Fonts/HelveticaNeue.ttc"); err != nil {
 		t.Skip("no Helvetica Neue")

@@ -21,6 +21,7 @@ Usage:
   paperlink scan [--dry-run] <directory | file...>   add one entry to the vault
   paperlink print [--separate] [--out PATH] [--bw] <id | id..id>...
                                                      make printable PDFs
+  paperlink index [--out PATH]                       make a PDF list of active entries
   paperlink version
 
 Options for every command:
@@ -58,6 +59,8 @@ func (a *app) run(args []string) error {
 		return a.scan(rest)
 	case "print":
 		return a.print(rest)
+	case "index":
+		return a.index(rest)
 	case "version", "--version":
 		v := version
 		if info, ok := debug.ReadBuildInfo(); v == "" && ok {

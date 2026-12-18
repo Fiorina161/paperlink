@@ -154,3 +154,21 @@ func TestPrint(t *testing.T) {
 		t.Error("wrote into the vault")
 	}
 }
+
+func TestIndex(t *testing.T) {
+	if _, err := doc.FindFont(); err != nil {
+		t.Skip(err)
+	}
+	root := vaultWith(t, 2)
+	out := filepath.Join(t.TempDir(), "list.pdf")
+	if log, err := paperlink(t, "", "index", "--out", out, "--vault", root); err != nil {
+		t.Fatal(err, log)
+	}
+	if data, err := os.ReadFile(out); err != nil || !strings.HasPrefix(string(data), "%PDF") {
+		t.Fatal(err)
+	}
+	t.Chdir(root)
+	if _, err := paperlink(t, "", "index", "--vault", root); err == nil {
+		t.Error("wrote into the vault")
+	}
+}
