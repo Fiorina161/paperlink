@@ -43,6 +43,9 @@ go build -o paperlink .        # on Windows: go build -o paperlink.exe .
 
 `scripts/release.sh <version>` builds the release archives into `dist/`.
 
+GitHub Actions tests every push on Linux, Windows and macOS. Pushing a tag such
+as `v0.2.0` also builds the archives and publishes them as a release.
+
 ## Dependencies
 
 |  | Windows | macOS | Linux |
