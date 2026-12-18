@@ -293,6 +293,19 @@ func TestLibreOffice(t *testing.T) {
 	}
 }
 
+func TestMacUsesHelveticaNeue(t *testing.T) {
+	if _, err := os.Stat("/System/Library/Fonts/HelveticaNeue.ttc"); err != nil {
+		t.Skip("no Helvetica Neue")
+	}
+	font, err := FindFont()
+	if err != nil || font.Family != "Helvetica Neue" {
+		t.Fatal(font, err)
+	}
+	if got := font.Clean("éàç € 🔧 漢"); got != "éàç € ? ?" {
+		t.Errorf("Clean = %q", got)
+	}
+}
+
 func TestFontFallsThrough(t *testing.T) {
 	if _, err := findFont([]string{t.TempDir()}); err == nil {
 		t.Error("expected an error without fonts")

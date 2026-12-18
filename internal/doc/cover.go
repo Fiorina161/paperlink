@@ -23,7 +23,7 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options) (
 	}
 	s.gap(8)
 
-	const size, statusWidth, between = 10.0, 62.0, 4.0
+	const size, statusWidth, between = 10.0, 68.0, 4.0
 	nameWidth := s.width() - statusWidth - between
 	h := size * ptToMM * leading
 	line := func() {

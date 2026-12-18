@@ -255,7 +255,7 @@ func loadFont(family string, faces map[string]face) (f *Font, err error) {
 			return nil, err
 		}
 	}
-	if f.glyphs, err = sfnt.Parse(f.faces[""]); err != nil {
+	if f.glyphs, err = sfnt.Parse(unicodeCMap(f.faces[""])); err != nil {
 		return nil, err
 	}
 	probe := f.newPDF(Letter)
@@ -265,6 +265,34 @@ func loadFont(family string, faces map[string]face) (f *Font, err error) {
 		probe.Cell(50, 5, "Probe 26-0012 éàç")
 	}
 	return f, probe.Output(io.Discard)
+}
+
+// unicodeCMap returns a copy of a font in which the older Unicode character map
+// identifiers read as Unicode BMP. Helvetica Neue has only such a map, which the
+// sfnt package would otherwise reject.
+func unicodeCMap(data []byte) []byte {
+	data = slices.Clone(data)
+	_, list, err := tables(bytes.NewReader(data), 0)
+	if err != nil {
+		return data
+	}
+	for _, t := range list {
+		start := int(t.offset)
+		if t.tag != "cmap" || start+4 > len(data) {
+			continue
+		}
+		for i := range int(binary.BigEndian.Uint16(data[start+2:])) {
+			record := start + 4 + 8*i
+			if record+4 > len(data) {
+				break
+			}
+			platform := binary.BigEndian.Uint16(data[record:])
+			if platform == 0 && binary.BigEndian.Uint16(data[record+2:]) < 3 {
+				binary.BigEndian.PutUint16(data[record+2:], 3)
+			}
+		}
+	}
+	return data
 }
 
 const fontID = "body"
