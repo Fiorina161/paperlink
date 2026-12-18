@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Fiorina161/paperlink/internal/doc"
 	"github.com/Fiorina161/paperlink/internal/vault"
 )
 
@@ -83,5 +84,73 @@ func TestScan(t *testing.T) {
 	out, err = paperlink(t, "\n\n\n\ny\n", "scan", "--vault", root, filepath.Join(src, "a.txt"))
 	if want := vault.FormatID(time.Now().Year(), 1); err != nil || !strings.Contains(out, "Created "+want) {
 		t.Error(err, out)
+	}
+}
+
+// vaultWith scans one text file into each of n entries of 2026.
+func vaultWith(t *testing.T, n int) string {
+	t.Helper()
+	root := isolate(t)
+	src := write(t, filepath.Join(t.TempDir(), "a.txt"), "text")
+	for range n {
+		if out, err := paperlink(t, "Title\nSender\n\n2026-05-01\ny\n", "scan", "--vault", root, src); err != nil {
+			t.Fatal(err, out)
+		}
+	}
+	return root
+}
+
+func TestPrint(t *testing.T) {
+	if _, err := doc.FindFont(); err != nil {
+		t.Skip(err)
+	}
+	root := vaultWith(t, 3)
+	// An archived entry can still be printed, and a gap in a range is skipped.
+	if err := os.Rename(filepath.Join(root, "Documents", "26-0001"), filepath.Join(root, "Archive", "26-0001")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "Documents", "26-0002")); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	t.Chdir(dir)
+	exists := func(name string) {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil || !strings.HasPrefix(string(data), "%PDF") {
+			t.Error(name, err)
+		}
+	}
+
+	out, err := paperlink(t, "", "print", "26-0001..26-0003", "--vault", root)
+	if err != nil || !strings.Contains(out, "skipped: 26-0002") || !strings.Contains(out, "Font: ") {
+		t.Error(err, out)
+	}
+	exists("26-0001_26-0003.pdf")
+	if out, err := paperlink(t, "", "print", "26-0003", "26-0001", "--separate", "--out", "sep", "--vault", root); err != nil {
+		t.Error(err, out)
+	}
+	exists("sep/26-0001.pdf")
+	exists("sep/26-0003.pdf")
+	if out, err := paperlink(t, "", "print", "26-0003", "--out", "one.pdf", "--vault", root); err != nil {
+		t.Error(err, out)
+	}
+	exists("one.pdf")
+
+	for _, args := range [][]string{
+		{"print"},
+		{"print", "26-9999"},
+		{"print", "26-0003..26-0001"},
+		{"print", "../x"},
+		{"print", "26-0003", "--separate", "--out", "x.pdf"},
+		{"print", "26-0003", "--out", filepath.Join(root, "x.pdf")},
+	} {
+		if out, err := paperlink(t, "", append(args, "--vault", root)...); err == nil {
+			t.Errorf("%v succeeded: %s", args, out)
+		}
+	}
+	t.Chdir(filepath.Join(root, "Documents"))
+	if _, err := paperlink(t, "", "print", "26-0003", "--vault", root); err == nil {
+		t.Error("wrote into the vault")
 	}
 }

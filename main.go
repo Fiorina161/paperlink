@@ -19,10 +19,13 @@ const usage = `paperlink keeps a numbered, printable record of received document
 
 Usage:
   paperlink scan [--dry-run] <directory | file...>   add one entry to the vault
+  paperlink print [--separate] [--out PATH] [--bw] <id | id..id>...
+                                                     make printable PDFs
   paperlink version
 
 Options for every command:
   --vault PATH   vault folder (or PAPERLINK_VAULT, or the config file)
+  --paper SIZE   letter (default) or a4 (or PAPERLINK_PAPER, or the config file)
 `
 
 type app struct {
@@ -53,6 +56,8 @@ func (a *app) run(args []string) error {
 	switch command, rest := args[0], args[1:]; command {
 	case "scan":
 		return a.scan(rest)
+	case "print":
+		return a.print(rest)
 	case "version", "--version":
 		v := version
 		if info, ok := debug.ReadBuildInfo(); v == "" && ok {
