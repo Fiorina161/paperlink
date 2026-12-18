@@ -172,3 +172,17 @@ func TestIndex(t *testing.T) {
 		t.Error("wrote into the vault")
 	}
 }
+
+func TestExpandWildcards(t *testing.T) {
+	t.Chdir(t.TempDir())
+	write(t, "b.jpg", "")
+	write(t, "a.jpg", "")
+	write(t, "c.txt", "")
+	got, err := expandWildcards([]string{"c.txt", "*.jpg"})
+	if err != nil || strings.Join(got, " ") != "c.txt a.jpg b.jpg" {
+		t.Error(got, err)
+	}
+	if _, err := expandWildcards([]string{"*.png"}); err == nil {
+		t.Error("no match should fail")
+	}
+}

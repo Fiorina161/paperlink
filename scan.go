@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,6 +34,11 @@ func (a *app) scan(args []string) error {
 		return err
 	}
 	v := vault.Vault{Root: cfg.Vault}
+	if runtime.GOOS == "windows" {
+		if operands, err = expandWildcards(operands); err != nil {
+			return err
+		}
+	}
 	sources, err := a.collect(operands)
 	if err != nil {
 		return err
@@ -105,6 +111,28 @@ func (a *app) scan(args []string) error {
 	}
 	fmt.Fprintf(a.out, "\nCreated %s\n%s\n", id, dir)
 	return nil
+}
+
+// expandWildcards does what a Unix shell would have done: Windows shells pass
+// "*.jpg" through unchanged. Matches are sorted by name.
+func expandWildcards(operands []string) ([]string, error) {
+	var out []string
+	for _, operand := range operands {
+		if _, err := os.Stat(operand); err == nil || !strings.ContainsAny(operand, "*?") {
+			out = append(out, operand)
+			continue
+		}
+		// "[" is an ordinary character in Windows file names.
+		matches, err := filepath.Glob(strings.ReplaceAll(operand, "[", "[[]"))
+		if err != nil {
+			return nil, err
+		}
+		if len(matches) == 0 {
+			return nil, fmt.Errorf("no file matches %s", operand)
+		}
+		out = append(out, matches...)
+	}
+	return out, nil
 }
 
 // collect turns the operands into the list of source files, in page order.
