@@ -14,7 +14,26 @@ vault is the master; print PDFs are made only when you ask for them.
 
 ## Install
 
-Build from source with Go:
+Download the archive for your system from the
+[releases page](https://github.com/Fiorina161/paperlink/releases), unpack it and
+put `paperlink` (`paperlink.exe` on Windows) somewhere on your `PATH`. Each is a
+single static binary.
+
+| System | Archive |
+| --- | --- |
+| macOS, Apple silicon | `paperlink-<version>-macos-arm64.tar.gz` |
+| macOS, Intel | `paperlink-<version>-macos-amd64.tar.gz` |
+| Windows | `paperlink-<version>-windows-amd64.zip` (or `arm64`) |
+| Linux | `paperlink-<version>-linux-amd64.tar.gz` (or `arm64`) |
+
+The binaries are not signed with a developer certificate. If macOS refuses to run
+a downloaded copy, remove the quarantine mark:
+
+```sh
+xattr -d com.apple.quarantine paperlink
+```
+
+Or build from source with Go:
 
 ```sh
 git clone https://github.com/Fiorina161/paperlink.git
@@ -22,9 +41,7 @@ cd paperlink
 go build -o paperlink .        # on Windows: go build -o paperlink.exe .
 ```
 
-Release binaries for Windows, macOS and Linux (amd64 and arm64) are built with
-`scripts/release.sh`, which writes them to `dist/`. Each is a single static
-binary.
+`scripts/release.sh <version>` builds the release archives into `dist/`.
 
 ## Dependencies
 
