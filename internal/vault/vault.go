@@ -124,7 +124,7 @@ func (v Vault) EnsureSkeleton() error {
 			return err
 		}
 	}
-	return nil
+	return v.writeBases()
 }
 
 // StoredNames returns the names files get inside an entry: NN_original.

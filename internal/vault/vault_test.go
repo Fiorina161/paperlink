@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 func date(s string) time.Time {
@@ -107,5 +109,44 @@ func TestWithin(t *testing.T) {
 	v := Vault{t.TempDir()}
 	if !v.Within(filepath.Join(v.Root, "new", "x.pdf")) || !v.Within(v.Root) || v.Within(t.TempDir()) {
 		t.Error("Within is wrong")
+	}
+}
+
+func TestBases(t *testing.T) {
+	v := Vault{t.TempDir()}
+	if err := v.EnsureSkeleton(); err != nil {
+		t.Fatal(err)
+	}
+	for name := range BaseFiles() {
+		data, err := os.ReadFile(filepath.Join(v.Root, Index, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var parsed struct {
+			Filters map[string]any
+			Views   []struct {
+				Type, Name string
+				Order      []string
+			}
+		}
+		if err := yaml.Unmarshal(data, &parsed); err != nil || len(parsed.Views) == 0 || parsed.Filters == nil {
+			t.Fatal(name, err, string(data))
+		}
+		for _, view := range parsed.Views {
+			if view.Type != "table" || !slices.Equal(view.Order, []string{"id", "date", "title", "from", "tags"}) {
+				t.Error(name, view)
+			}
+		}
+	}
+	// A customized file is not overwritten.
+	custom := filepath.Join(v.Root, Index, "Active.base")
+	if err := os.WriteFile(custom, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.EnsureSkeleton(); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(custom); string(data) != "mine" {
+		t.Error("overwritten")
 	}
 }
