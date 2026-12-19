@@ -15,8 +15,10 @@ type Options struct {
 	Font  *Font
 	Paper Paper
 	BW    bool
-	Work  string // scratch folder for LibreOffice
-	Warnf func(format string, args ...any)
+	// Booklet lays the result out as a folded booklet, two pages a side.
+	Booklet bool
+	Work    string // scratch folder for LibreOffice
+	Warnf   func(format string, args ...any)
 }
 
 // Entry is one vault entry ready to be rendered.
@@ -44,7 +46,14 @@ func Build(entries []Entry, o Options) ([]byte, error) {
 		}
 		pages = append(pages, master...)
 	}
-	return assemble(pages, o.Font, o.Paper)
+	if !o.Booklet {
+		return assemble(pages, o.Font, o.Paper)
+	}
+	data, err := assemble(bookletOrder(pages), o.Font, o.Paper)
+	if err != nil {
+		return nil, err
+	}
+	return twoUp(data, o.Paper)
 }
 
 func master(e Entry, o Options) ([]outPage, error) {

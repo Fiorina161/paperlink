@@ -114,6 +114,7 @@ paperlink print 26-0012 26-0015         # several, in one PDF
 paperlink print 26-0001..26-0020        # a range within one year
 paperlink print 26-0012 26-0015 --separate --out prints/
 paperlink print 26-0012 --bw            # images in pure black and white
+paperlink print 26-0012 --booklet       # a folded booklet
 
 paperlink index                         # writes index.pdf
 paperlink index --out list.pdf
@@ -141,6 +142,12 @@ Every page is stamped `26-0012 · p. 2/5`. Each entry starts with a cover sheet
 and is padded to an even number of pages, so it begins on a front side when
 printed on both sides. Both side margins are at least 15 mm, so the pages can be
 hole-punched on either side of the sheet.
+
+With `--booklet`, the same pages are placed two to a side on landscape sheets, in
+booklet order, at about two thirds of their size (65% on letter, 71% on A4).
+Print double-sided, **flipped on the short edge**, then fold the stack in half.
+Blank pages are added at the end to fill the last sheet. The file is named
+`26-0012-booklet.pdf`.
 
 ## The vault
 

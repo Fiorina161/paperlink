@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/Fiorina161/paperlink/internal/doc"
 	"github.com/Fiorina161/paperlink/internal/vault"
+	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 // paperlink runs a command with the given keyboard input.
@@ -136,6 +138,15 @@ func TestPrint(t *testing.T) {
 		t.Error(err, out)
 	}
 	exists("one.pdf")
+	if out, err := paperlink(t, "", "print", "26-0001", "26-0003", "--booklet", "--vault", root); err != nil || !strings.Contains(out, "short edge") {
+		t.Error(err, out)
+	}
+	exists("26-0001_26-0003-booklet.pdf")
+	// Two entries of two pages each fill one sheet: two landscape sides.
+	sides, err := api.PageDimsFile(context.Background(), "26-0001_26-0003-booklet.pdf")
+	if err != nil || len(sides) != 2 || sides[0].Width <= sides[0].Height {
+		t.Error("booklet sides:", sides, err)
+	}
 
 	for _, args := range [][]string{
 		{"print"},

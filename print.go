@@ -20,6 +20,7 @@ func (a *app) print(args []string) error {
 	out := fs.String("out", "", "output file or directory")
 	separate := fs.Bool("separate", false, "one PDF per entry")
 	bw := fs.Bool("bw", false, "images in pure black and white")
+	booklet := fs.Bool("booklet", false, "two pages a side, in booklet order")
 	operands, err := a.parse(fs, args)
 	if err != nil {
 		return err
@@ -56,20 +57,24 @@ func (a *app) print(args []string) error {
 	if info, err := os.Stat(*out); err == nil && info.IsDir() {
 		isDir = true
 	}
+	suffix := ".pdf" // default names; a booklet must not replace a plain print
+	if *booklet {
+		suffix = "-booklet.pdf"
+	}
 	switch {
 	case *separate:
 		if !isDir && strings.EqualFold(filepath.Ext(*out), ".pdf") {
 			return errors.New("with --separate, --out must be a directory")
 		}
 		for _, e := range entries {
-			outputs = append(outputs, output{filepath.Join(*out, e.Note.ID+".pdf"), []doc.Entry{e}})
+			outputs = append(outputs, output{filepath.Join(*out, e.Note.ID+suffix), []doc.Entry{e}})
 		}
 	case isDir:
 		name := ids[0]
 		if len(ids) > 1 {
 			name += "_" + ids[len(ids)-1]
 		}
-		outputs = []output{{filepath.Join(*out, name+".pdf"), entries}}
+		outputs = []output{{filepath.Join(*out, name+suffix), entries}}
 	default:
 		outputs = []output{{*out, entries}}
 	}
@@ -85,6 +90,7 @@ func (a *app) print(args []string) error {
 	}
 	defer cleanup()
 	options.BW = *bw
+	options.Booklet = *booklet
 	for _, o := range outputs {
 		data, err := doc.Build(o.entries, options)
 		if err != nil {
@@ -94,6 +100,9 @@ func (a *app) print(args []string) error {
 			return err
 		}
 		fmt.Fprintln(a.out, "Wrote", o.path)
+	}
+	if *booklet {
+		fmt.Fprintln(a.out, "Print double-sided, flipped on the short edge, then fold the stack in half.")
 	}
 	return nil
 }

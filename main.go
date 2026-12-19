@@ -19,7 +19,7 @@ const usage = `paperlink keeps a numbered, printable record of received document
 
 Usage:
   paperlink scan [--dry-run] <directory | file...>   add one entry to the vault
-  paperlink print [--separate] [--out PATH] [--bw] <id | id..id>...
+  paperlink print [--separate] [--booklet] [--out PATH] [--bw] <id | id..id>...
                                                      make printable PDFs
   paperlink index [--out PATH]                       make a PDF list of active entries
   paperlink version
