@@ -102,6 +102,10 @@ paper: letter          # or a4
 Paper size is also set with `--paper` or `PAPERLINK_PAPER`. `PAPERLINK_CONFIG`
 names another config file.
 
+`paperlink config` opens the config file in `$VISUAL` or `$EDITOR`, or else in
+the system's text editor (Notepad on Windows). It creates the file first if there
+is none.
+
 ## Use
 
 ```sh

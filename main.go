@@ -22,6 +22,7 @@ Usage:
   paperlink print [--separate] [--booklet] [--out PATH] [--bw] <id | id..id>...
                                                      make printable PDFs
   paperlink index [--out PATH]                       make a PDF list of active entries
+  paperlink config                                   edit the config file
   paperlink version
 
 Options for every command:
@@ -61,6 +62,8 @@ func (a *app) run(args []string) error {
 		return a.print(rest)
 	case "index":
 		return a.index(rest)
+	case "config":
+		return a.config(rest)
 	case "version", "--version":
 		v := version
 		if info, ok := debug.ReadBuildInfo(); v == "" && ok {
