@@ -318,6 +318,9 @@ func TestMacUsesHelveticaNeue(t *testing.T) {
 	if err != nil || font.Family != "Helvetica Neue" {
 		t.Fatal(font, err)
 	}
+	if _, err := os.Stat("/System/Library/Fonts/Supplemental/Arial Black.ttf"); err == nil && font.number == nil {
+		t.Error("Arial Black is installed but not used for the entry number")
+	}
 	if got := font.Clean("éàç € 🔧 漢"); got != "éàç € ? ?" {
 		t.Errorf("Clean = %q", got)
 	}

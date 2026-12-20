@@ -143,6 +143,7 @@ and refuse to write inside the vault.
 | Anything else (HEIC, `.eml`, HTML, video, audio, ...) | Not converted; listed on the cover |
 
 Every page is stamped `26-0012 · p. 2/5`. Each entry starts with a cover sheet
+(aligned right, clear of fasteners, with the number in Arial Black if installed)
 and is padded to an even number of pages, so it begins on a front side when
 printed on both sides. Both side margins are at least 15 mm, so the pages can be
 hole-punched on either side of the sheet.

@@ -23,6 +23,9 @@ import (
 // Families in order of preference.
 var families = []string{"Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", "DejaVu Sans"}
 
+// The entry number on the cover is set in this family where it is installed.
+const numberFamily = "Arial Black"
+
 var styles = []string{"", "B", "I", "BI"}
 
 // Font is the sans-serif embedded in every PDF.
@@ -30,6 +33,7 @@ type Font struct {
 	Family string
 	Path   string // file of the regular face
 	faces  map[string][]byte
+	number []byte // numberFamily, or nil
 	glyphs *sfnt.Font
 }
 
@@ -73,6 +77,7 @@ func findFont(dirs []string) (*Font, error) {
 	for _, family := range families {
 		f, err := loadFont(family, found[family])
 		if err == nil {
+			f.number = f.loadNumberFace(found[numberFamily])
 			return f, nil
 		}
 	}
@@ -113,7 +118,7 @@ func indexFonts(path string, found map[string]map[string]face) {
 	}
 	for _, off := range offsets {
 		family, sub, ok := fontName(file, off)
-		if !ok || !slices.Contains(families, family) {
+		if !ok || (family != numberFamily && !slices.Contains(families, family)) {
 			continue
 		}
 		style, ok := styleNames[strings.ToLower(sub)]
@@ -294,6 +299,35 @@ func unicodeCMap(data []byte) []byte {
 	}
 	return data
 }
+
+// loadNumberFace returns the face for the entry number, or nil when it is not
+// installed or cannot be embedded.
+func (f *Font) loadNumberFace(faces map[string]face) (data []byte) {
+	source, ok := faces[""]
+	if !ok {
+		return nil
+	}
+	defer func() {
+		if recover() != nil {
+			data = nil
+		}
+	}()
+	data, err := extract(source)
+	if err != nil {
+		return nil
+	}
+	probe := f.newPDF(Letter)
+	probe.AddPage()
+	probe.AddUTF8FontFromBytes(numberID, "", slices.Clone(data))
+	probe.SetFont(numberID, "", 10)
+	probe.Cell(50, 5, "26-0012")
+	if probe.Output(io.Discard) != nil {
+		return nil
+	}
+	return data
+}
+
+const numberID = "number"
 
 const fontID = "body"
 
