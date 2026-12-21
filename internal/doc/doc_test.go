@@ -229,9 +229,8 @@ func needTypeset(t *testing.T) {
 	}
 }
 
-// files: * takes every file of the folder of the note; a note without text prints its title.
+// files: * takes every file of the folder of the note; a note without text is not printed itself.
 func TestBuildAllFiles(t *testing.T) {
-	needTypeset(t)
 	var warnings []string
 	o := testOptions(t, &warnings)
 	t.Setenv("PAPERLINK_SOFFICE", "none")
@@ -245,9 +244,9 @@ func TestBuildAllFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	keep(t, "page.pdf", data)
-	// cover 1, the note 1 (its title), invoice 2, locked 2, jpg 1, tiff 2, txt 2 = 11, padded to 12
-	check(t, data, Letter, 12)
-	if pages != 12 {
+	// cover 1, invoice 2, locked 2, jpg 1, tiff 2, txt 2 = 10; the note has no text, so it is not listed
+	check(t, data, Letter, 10)
+	if pages != 10 {
 		t.Errorf("Build says %d pages", pages)
 	}
 	all := strings.Join(warnings, "\n")
@@ -271,11 +270,10 @@ func TestBuildAllFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	keep(t, "bw-a4.pdf", data)
-	check(t, data, A4, 12)
+	check(t, data, A4, 10)
 }
 
 func TestListedFiles(t *testing.T) {
-	needTypeset(t)
 	var warnings []string
 	o := testOptions(t, &warnings)
 	n := writeNote(t, t.TempDir(), "Mix.md", "---\nfiles: [b.pdf, a.pdf, gone.pdf, ../escape.txt, b.pdf]\n---\n",
@@ -284,7 +282,7 @@ func TestListedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check(t, data, Letter, 6) // cover, the note, b (2), a (2)
+	check(t, data, Letter, 6) // cover, b (2), a (2), padded
 	all := strings.Join(warnings, "\n")
 	if len(warnings) != 2 || !strings.Contains(all, "gone.pdf") || !strings.Contains(all, "../escape.txt") {
 		t.Errorf("warnings:\n%s", all)
@@ -375,7 +373,6 @@ func TestNoteWithoutProperties(t *testing.T) {
 }
 
 func TestEveryNoteStartsOnAFrontSide(t *testing.T) {
-	needTypeset(t)
 	var warnings []string
 	o := testOptions(t, &warnings)
 	many := ""
@@ -388,11 +385,10 @@ func TestEveryNoteStartsOnAFrontSide(t *testing.T) {
 		t.Fatal(err)
 	}
 	keep(t, "clips.pdf", data)
-	check(t, data, Letter, 6) // four cover pages, the note, a blank page
+	check(t, data, Letter, 4)
 }
 
 func TestLibreOffice(t *testing.T) {
-	needTypeset(t)
 	var warnings []string
 	o := testOptions(t, &warnings)
 	if FindOffice() == "" {
@@ -406,7 +402,7 @@ func TestLibreOffice(t *testing.T) {
 		t.Fatal(err)
 	}
 	keep(t, "office.pdf", data)
-	check(t, data, Letter, 4) // cover, the note, the memo
+	check(t, data, Letter, 2)
 	if len(warnings) != 0 {
 		t.Error(warnings)
 	}
@@ -519,5 +515,19 @@ func TestStamp(t *testing.T) {
 	}
 	if StoredFingerprint(filepath.Join(filepath.Dir(out), "none.pdf")) != "" {
 		t.Error("a fingerprint in a missing file")
+	}
+}
+
+func TestNoteWithoutText(t *testing.T) {
+	var warnings []string
+	o := testOptions(t, &warnings)
+	n := writeNote(t, t.TempDir(), "Empty.md", "---\nprint: page\n---\n\n", nil)
+	data, _, err := Build(n, vault.Page, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, data, Letter, 2) // the cover, padded: nothing else
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "nothing to print") {
+		t.Error(warnings)
 	}
 }
