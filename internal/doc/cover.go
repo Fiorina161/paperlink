@@ -21,7 +21,7 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 	}
 	s.gap(4)
 	if n.Title != "" && n.Title != n.Label() {
-		s.flowRight(n.Title, "", 13)
+		s.flowRight(n.Title, "A", 13)
 	}
 	if n.From != "" {
 		s.flowRight("From: "+n.From, "", 11)
@@ -104,12 +104,8 @@ func (s *sheet) flowRight(text, style string, size float64) {
 func (s *sheet) bigLine(text string, right, size float64) {
 	text = s.font.Clean(text)
 	family, style := fontID, "B"
-	if s.font.number != nil {
+	if s.black() {
 		family, style = numberID, ""
-		if !s.numberOn {
-			s.pdf.AddUTF8FontFromBytes(family, style, slices.Clone(s.font.number.data))
-			s.numberOn = true
-		}
 	}
 	const smallest = 18.0
 	for ; size > smallest; size -= 2 {

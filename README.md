@@ -66,8 +66,8 @@ bw: false          # images in pure black and white instead of grays
 ## What is printed
 
 **The cover sheet** is always there, aligned right so that fasteners do not hide it:
-the name of the note (or its `id` property) large, in Arial Black if installed, the
-date, the title and the sender, and the list of every file with its pages. A file
+the name of the note (or its `id` property) large, the date, the title and the
+sender (the name and the title in Arial Black if installed), and the list of every file with its pages. A file
 that cannot be printed is listed as not included, with the reason.
 
 **The note** is typeset by pandoc and XeLaTeX, as [mdbooklet](https://github.com/Fiorina161/mdbooklet)
