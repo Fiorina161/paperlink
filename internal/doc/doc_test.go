@@ -375,6 +375,7 @@ func TestNoteWithoutProperties(t *testing.T) {
 }
 
 func TestEveryNoteStartsOnAFrontSide(t *testing.T) {
+	needTypeset(t)
 	var warnings []string
 	o := testOptions(t, &warnings)
 	many := ""
@@ -391,6 +392,7 @@ func TestEveryNoteStartsOnAFrontSide(t *testing.T) {
 }
 
 func TestLibreOffice(t *testing.T) {
+	needTypeset(t)
 	var warnings []string
 	o := testOptions(t, &warnings)
 	if FindOffice() == "" {
