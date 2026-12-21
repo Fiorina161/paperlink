@@ -72,7 +72,8 @@ become real emphasis. LaTeX commands are not interpreted. The properties used ar
 `id` (printed instead of the note name, if present), `title` (else the first
 heading), `date` (else the date the file was created) and `from`. All are optional.
 
-**Files** come after the note: those listed in `files`, in order, or every file in
+**Files** come after the note, which is always the first document (a note without
+text prints its title): those listed in `files`, in order, or every file in
 the note's folder with `files: *` (the note itself and hidden files excepted, in
 name order; folders are not entered). Names are relative to the note's folder.
 

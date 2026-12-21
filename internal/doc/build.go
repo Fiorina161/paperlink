@@ -55,8 +55,13 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 			attachments = append(attachments, attachment{name: name, path: path})
 		}
 	}
-	if strings.TrimSpace(n.Body) != "" {
-		pdf, err := typesetNote(n.Body, n.Dir, o, lay)
+	// The note is always the first document; one without text prints its title.
+	text := n.Body
+	if strings.TrimSpace(text) == "" {
+		text = "# " + strings.Join(strings.Fields(n.Title), " ") + "\n"
+	}
+	{
+		pdf, err := typesetNote(text, n.Dir, o, lay)
 		if err != nil {
 			return nil, 0, fmt.Errorf("the text of the note: %w", err)
 		}
@@ -100,9 +105,6 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 			warnf("%s is not in the printout: %s", a.name, item.reason)
 		}
 		items = append(items, item)
-	}
-	if len(items) == 0 {
-		warnf("nothing to print but the cover sheet")
 	}
 
 	// The page ranges depend on the length of the cover, so lay it out again
