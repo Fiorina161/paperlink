@@ -26,7 +26,9 @@ Usage:
 Mark a note with the property  print: page  or  print: booklet  . Every marked
 note under the folder (the current folder by default) becomes a PDF, with a
 cover sheet, the text of the note and the files it lists or embeds. A note
-named as the folder is printed whatever its property says.
+named as the folder is printed whatever its property says. A note whose PDF is
+already in the output folder, made from the same note, files, images, settings and
+version of paperlink, is skipped.
 
 The vault is the folder holding paperlink.yaml (create it with --init); given
 a folder, paperlink looks for it in that folder and the ones above. The PDFs are
@@ -34,6 +36,7 @@ named after the notes and go to the output folder set in paperlink.yaml.
 A folder given with a vault is looked up in the current folder, then in the vault.
 
 Options:
+  --force       print again the notes whose PDF is up to date
   --dry-run     list what would be printed, write nothing
   --init        write a commented paperlink.yaml in the vault folder
   --version
@@ -61,6 +64,7 @@ func main() {
 func (a *app) run(args []string) error {
 	fs := flag.NewFlagSet("paperlink", flag.ContinueOnError)
 	dryRun := fs.Bool("dry-run", false, "list what would be printed")
+	force := fs.Bool("force", false, "print notes that are up to date")
 	initFlag := fs.Bool("init", false, "write paperlink.yaml")
 	showVersion := fs.Bool("version", false, "print the version")
 	fs.Usage = func() { fmt.Fprint(a.err, usage) }
@@ -69,11 +73,7 @@ func (a *app) run(args []string) error {
 		return err
 	}
 	if *showVersion {
-		v := version
-		if info, ok := debug.ReadBuildInfo(); v == "" && ok {
-			v = info.Main.Version
-		}
-		fmt.Fprintln(a.out, "paperlink", v)
+		fmt.Fprintln(a.out, "paperlink", versionString())
 		return nil
 	}
 	if len(operands) > 2 {
@@ -126,13 +126,24 @@ func (a *app) run(args []string) error {
 	}
 
 	names := pdfNames(notes)
+	res := vault.NewResolver(settings.Root)
+	prints := make([]fingerprinted, len(notes))
+	for i, n := range notes {
+		path := filepath.Join(settings.Output, names[i])
+		fp := doc.Fingerprint(n, n.Print, settings, res, versionString())
+		prints[i] = fingerprinted{path, fp, !*force && doc.StoredFingerprint(path) == fp}
+	}
 	if *dryRun {
 		for i, n := range notes {
-			fmt.Fprintf(a.out, "%-8s %s -> %s\n", n.Print, n.Path, filepath.Join(settings.Output, names[i]))
+			state := n.Print.String()
+			if prints[i].upToDate {
+				state = "unchanged"
+			}
+			fmt.Fprintf(a.out, "%-9s %s -> %s\n", state, n.Path, prints[i].path)
 		}
 		return nil
 	}
-	return a.printAll(notes, names, settings)
+	return a.printAll(notes, prints, settings)
 }
 
 // locate finds the vault and the folder (or note) to print from the arguments.
@@ -195,7 +206,32 @@ func pdfNames(notes []vault.Note) []string {
 	return names
 }
 
-func (a *app) printAll(notes []vault.Note, names []string, s vault.Settings) error {
+// fingerprinted is where a note is printed, and whether that PDF is up to date.
+type fingerprinted struct {
+	path        string
+	fingerprint string
+	upToDate    bool
+}
+
+func versionString() string {
+	v := version
+	if info, ok := debug.ReadBuildInfo(); v == "" && ok {
+		v = info.Main.Version
+	}
+	return v
+}
+
+func (a *app) printAll(notes []vault.Note, prints []fingerprinted, s vault.Settings) error {
+	todo := 0
+	for _, p := range prints {
+		if !p.upToDate {
+			todo++
+		}
+	}
+	if todo == 0 {
+		fmt.Fprintf(a.out, "Nothing to print: the %d PDFs are up to date (--force prints them again).\n", len(notes))
+		return nil
+	}
 	font, err := doc.FindFont()
 	if err != nil {
 		return err
@@ -211,9 +247,16 @@ func (a *app) printAll(notes []vault.Note, names []string, s vault.Settings) err
 
 	failed := 0
 	for i, n := range notes {
+		if prints[i].upToDate {
+			fmt.Fprintf(a.out, "Unchanged %s\n", prints[i].path)
+			continue
+		}
 		data, pages, err := doc.Build(n, n.Print, options)
 		if err == nil {
-			err = writeFile(filepath.Join(s.Output, names[i]), data)
+			data, err = doc.Stamp(data, prints[i].fingerprint)
+		}
+		if err == nil {
+			err = writeFile(prints[i].path, data)
 		}
 		if err != nil {
 			a.warnf("%s: %v", n.Path, err)
@@ -224,7 +267,7 @@ func (a *app) printAll(notes []vault.Note, names []string, s vault.Settings) err
 		if n.Print == vault.Booklet {
 			detail = fmt.Sprintf("%d pages, %d sheets", pages, pages/4)
 		}
-		fmt.Fprintf(a.out, "Wrote %s (%s)\n", filepath.Join(s.Output, names[i]), detail)
+		fmt.Fprintf(a.out, "Wrote %s (%s)\n", prints[i].path, detail)
 		if n.Print == vault.Booklet {
 			fmt.Fprintln(a.out, "  print double-sided, flipping on the short edge, at actual size")
 		}

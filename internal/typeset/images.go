@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -215,4 +216,36 @@ func browserPaths(goos string, env func(string) string) []string {
 		out = append(out, "/usr/bin/"+n, "/snap/bin/"+n)
 	}
 	return out
+}
+
+// ImagePaths lists the local images a text draws: the files found, and for those
+// that are not, "missing: " and the reference. The result is sorted.
+func ImagePaths(text, srcDir string, res *vault.Resolver) []string {
+	found := map[string]bool{}
+	inFence := false
+	for _, line := range strings.Split(obsidian(text), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			inFence = !inFence
+		}
+		if inFence {
+			continue
+		}
+		for _, g := range reImg.FindAllStringSubmatch(line, -1) {
+			dest := strings.Trim(g[2], "<>")
+			if reRemote.MatchString(dest) {
+				continue
+			}
+			if path, ok := res.Find(srcDir, dest); ok {
+				found[path] = true
+			} else {
+				found["missing: "+dest] = true
+			}
+		}
+	}
+	list := make([]string, 0, len(found))
+	for p := range found {
+		list = append(list, p)
+	}
+	slices.Sort(list)
+	return list
 }

@@ -261,3 +261,69 @@ func TestSettingsReachThePDF(t *testing.T) {
 		t.Errorf("not an A4 PDF: %v", err)
 	}
 }
+
+func TestUnchangedNotesAreSkipped(t *testing.T) {
+	needFont(t)
+	root := filepath.Join(t.TempDir(), "Vault")
+	prints := filepath.Join(t.TempDir(), "Prints")
+	write(t, filepath.Join(root, vault.ConfigFile), "output: "+prints+"\n")
+	note := write(t, filepath.Join(root, "N.md"), "---\nprint: page\nfiles: [a.pdf]\n---\nText\n")
+	write(t, filepath.Join(root, "a.pdf"), "x")
+	pdf := filepath.Join(prints, "N.pdf")
+	t.Chdir(t.TempDir())
+
+	state := func(args ...string) string {
+		out, err := paperlink(t, append([]string{"--dry-run"}, args...)...)
+		if err != nil {
+			t.Fatal(err, out)
+		}
+		return strings.Fields(out)[0]
+	}
+	if got := state(root); got != "page" {
+		t.Errorf("before printing: %s", got)
+	}
+	out, err := paperlink(t, root)
+	if err != nil || !strings.Contains(out, "Wrote") {
+		t.Fatal(err, out)
+	}
+	first, _ := os.ReadFile(pdf)
+	if got := state(root); got != "unchanged" {
+		t.Errorf("after printing: %s", got)
+	}
+	out, err = paperlink(t, root)
+	if err != nil || strings.Contains(out, "Wrote") || strings.Contains(out, "Font:") || !strings.Contains(out, "up to date") {
+		t.Fatal(err, out)
+	}
+	if again, _ := os.ReadFile(pdf); !slices.Equal(first, again) {
+		t.Error("an unchanged PDF was rewritten")
+	}
+
+	// A change to the note, or to a file it lists, prints it again.
+	write(t, note, "---\nprint: page\nfiles: [a.pdf]\n---\nNew text\n")
+	if got := state(root); got != "page" {
+		t.Errorf("after editing the note: %s", got)
+	}
+	write(t, note, "---\nprint: page\nfiles: [a.pdf]\n---\nText\n")
+	if got := state(root); got != "unchanged" {
+		t.Errorf("after undoing the edit: %s", got)
+	}
+	write(t, filepath.Join(root, "a.pdf"), "y")
+	if got := state(root); got != "page" {
+		t.Errorf("after changing a listed file: %s", got)
+	}
+	write(t, filepath.Join(root, "a.pdf"), "x")
+	if got := state(root, "--force"); got != "page" {
+		t.Errorf("--force: %s", got)
+	}
+	// Removing the PDF, or a PDF without a fingerprint, prints it again.
+	if err := os.Remove(pdf); err != nil {
+		t.Fatal(err)
+	}
+	if got := state(root); got != "page" {
+		t.Errorf("after deleting the PDF: %s", got)
+	}
+	write(t, pdf, "%PDF-1.4 not ours")
+	if got := state(root); got != "page" {
+		t.Errorf("a foreign PDF: %s", got)
+	}
+}

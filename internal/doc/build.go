@@ -48,13 +48,6 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 
 	var items []manifestItem
 	var attachments []attachment
-	seen := map[string]bool{n.Path: true} // a note is not a file of itself
-	add := func(name, path string) {
-		if !seen[path] {
-			seen[path] = true
-			attachments = append(attachments, attachment{name: name, path: path})
-		}
-	}
 	// The note is always the first document; one without text prints its title.
 	text := n.Body
 	if strings.TrimSpace(text) == "" {
@@ -72,24 +65,11 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 		p.name = n.Name + ".md"
 		items = append(items, manifestItem{name: p.name, part: p})
 	}
-	for _, name := range n.Files {
-		if !filepath.IsLocal(name) {
-			attachments = append(attachments, attachment{name: name, missing: "not a file inside the note's folder"})
-			continue
-		}
-		add(name, filepath.Join(n.Dir, name))
+	more, err := listFiles(n)
+	if err != nil {
+		return nil, 0, err
 	}
-	if n.All {
-		list, err := os.ReadDir(n.Dir)
-		if err != nil {
-			return nil, 0, err
-		}
-		for _, e := range list { // sorted by name
-			if e.Type().IsRegular() && !strings.HasPrefix(e.Name(), ".") && !seen[filepath.Join(n.Dir, e.Name())] {
-				add(e.Name(), filepath.Join(n.Dir, e.Name()))
-			}
-		}
-	}
+	attachments = append(attachments, more...)
 	for _, a := range attachments {
 		item := manifestItem{name: a.name, reason: a.missing}
 		if a.missing == "" {
@@ -216,4 +196,37 @@ func typesetNote(text, dir string, o Options, lay Layout) ([]byte, error) {
 		PaperW: lay.Paper.W, PaperH: lay.Paper.H, Side: lay.Side, Top: lay.Top, Bottom: lay.Bottom,
 		FontSize: int(lay.FontSize + 0.5), Warnf: o.Warnf,
 	})
+}
+
+// listFiles returns the files of a note, in print order: those of its files
+// property, then, for files: *, the others in its folder. Names that cannot be
+// used come back with a reason.
+func listFiles(n vault.Note) ([]attachment, error) {
+	var list []attachment
+	seen := map[string]bool{n.Path: true} // a note is not a file of itself
+	add := func(name, path string) {
+		if !seen[path] {
+			seen[path] = true
+			list = append(list, attachment{name: name, path: path})
+		}
+	}
+	for _, name := range n.Files {
+		if !filepath.IsLocal(name) {
+			list = append(list, attachment{name: name, missing: "not a file inside the note's folder"})
+			continue
+		}
+		add(name, filepath.Join(n.Dir, name))
+	}
+	if n.All {
+		entries, err := os.ReadDir(n.Dir)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries { // sorted by name
+			if e.Type().IsRegular() && !strings.HasPrefix(e.Name(), ".") {
+				add(e.Name(), filepath.Join(n.Dir, e.Name()))
+			}
+		}
+	}
+	return list, nil
 }

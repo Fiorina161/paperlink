@@ -1,6 +1,8 @@
 package vault
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,17 +31,18 @@ func (f Format) String() string { return [...]string{"none", "page", "booklet"}[
 
 // Note is a Markdown note. Every property is optional.
 type Note struct {
-	Path  string // absolute path of the .md file
-	Dir   string
-	Name  string // file name without ".md"
-	ID    string // the id property, or ""
-	Title string // the title property, else the first heading, else Name
-	From  string
-	Date  time.Time // the date property, else the creation date of the file
-	Print Format
-	Files []string // the files property: attachments in the note's folder, in page order
-	All   bool     // files: * , every file of the note's folder
-	Body  string   // the text after the properties
+	Path   string // absolute path of the .md file
+	Dir    string
+	Name   string // file name without ".md"
+	ID     string // the id property, or ""
+	Title  string // the title property, else the first heading, else Name
+	From   string
+	Date   time.Time // the date property, else the creation date of the file
+	Print  Format
+	Files  []string // the files property: attachments in the note's folder, in page order
+	All    bool     // files: * , every file of the note's folder
+	Body   string   // the text after the properties
+	Digest string   // SHA-256 of the whole file, in hex
 
 	Warnings []string // problems found while reading
 }
@@ -82,6 +85,8 @@ func ParseNote(path string, data []byte) Note {
 		Name: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))}
 	front, body := splitFrontMatter(string(data))
 	n.Body = body
+	sum := sha256.Sum256(data)
+	n.Digest = hex.EncodeToString(sum[:])
 	front = reAllFiles.ReplaceAllString(front, `files: "*"`) // a bare * is a YAML alias
 
 	var fields map[string]yaml.Node

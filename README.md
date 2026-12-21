@@ -28,6 +28,7 @@ paperlink ~/Vault Documents     # only those under Documents/ (a folder of the v
 paperlink Documents/Sub         # a folder; the vault is found above it
 paperlink Documents/Note.md     # one note, printed even if it is not marked
 paperlink --dry-run ~/Vault     # list what would be printed
+paperlink --force ~/Vault       # print again even the notes that are up to date
 paperlink --init ~/Vault        # write a commented paperlink.yaml
 ```
 
@@ -38,6 +39,13 @@ same name get a number (`Note-2.pdf`).
   punching. Print double-sided.
 - `print: booklet` makes pages of half a sheet, two to a side in booklet order.
   Print double-sided, flipping on the short edge, at actual size, then fold.
+
+A note is skipped when its PDF is already in the output folder and nothing it is
+made of has changed: the note, the files it lists, the images it draws, the
+settings, or the version of paperlink. paperlink records a fingerprint of these
+in the PDF itself, so there is no other state to keep: delete a PDF to print it
+again, or use `--force` to print everything again (for example after installing a
+font). `--dry-run` shows which notes are `unchanged`.
 
 Each document starts on a front side: it is padded with blank pages, numbered like
 the others, to an even number of pages (a multiple of four for a booklet).

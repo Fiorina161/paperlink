@@ -441,3 +441,83 @@ func TestFontFallsThrough(t *testing.T) {
 }
 
 func pngEncode(w *bytes.Buffer, img image.Image) error { return png.Encode(w, img) }
+
+func TestFingerprint(t *testing.T) {
+	root := t.TempDir()
+	res := vault.NewResolver(root)
+	s := vault.Defaults()
+	note := func(text string) vault.Note {
+		return writeNote(t, root, "Note.md", text, nil)
+	}
+	set := func(name string, data []byte) {
+		if err := os.WriteFile(filepath.Join(root, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("a.pdf", []byte("one"))
+	set("pic.png", []byte("picture"))
+	text := "---\nfiles: [a.pdf, gone.pdf]\n---\nText ![[pic.png]] ![](missing.png)\n"
+	base := Fingerprint(note(text), vault.Page, s, res, "v1")
+	if again := Fingerprint(note(text), vault.Page, s, res, "v1"); again != base {
+		t.Error("the fingerprint is not stable")
+	}
+	changed := func(why, got string) {
+		t.Helper()
+		if got == base {
+			t.Errorf("%s does not change the fingerprint", why)
+		}
+	}
+	changed("the format", Fingerprint(note(text), vault.Booklet, s, res, "v1"))
+	changed("the version", Fingerprint(note(text), vault.Page, s, res, "v2"))
+	for name, mod := range map[string]func(*vault.Settings){
+		"paper": func(s *vault.Settings) { s.Paper = "a4" }, "font size": func(s *vault.Settings) { s.FontSize = 11 },
+		"bw": func(s *vault.Settings) { s.BW = true },
+	} {
+		other := s
+		mod(&other)
+		changed(name, Fingerprint(note(text), vault.Page, other, res, "v1"))
+	}
+	if same := Fingerprint(note(text), vault.Page, func() vault.Settings { o := s; o.Output = "/elsewhere"; return o }(), res, "v1"); same != base {
+		t.Error("the output folder is part of the fingerprint")
+	}
+	changed("the text", Fingerprint(note(text+"more"), vault.Page, s, res, "v1"))
+	set("a.pdf", []byte("two"))
+	changed("a listed file", Fingerprint(note(text), vault.Page, s, res, "v1"))
+	set("a.pdf", []byte("one"))
+	set("pic.png", []byte("another picture"))
+	changed("an embedded picture", Fingerprint(note(text), vault.Page, s, res, "v1"))
+	set("pic.png", []byte("picture"))
+	if got := Fingerprint(note(text), vault.Page, s, res, "v1"); got != base {
+		t.Error("restoring the files does not restore the fingerprint")
+	}
+	set("gone.pdf", []byte("now here"))
+	changed("a missing file appearing", Fingerprint(note(text), vault.Page, s, res, "v1"))
+}
+
+func TestStamp(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "x.pdf")
+	if StoredFingerprint(out) != "" {
+		t.Error("a fingerprint without a file")
+	}
+	data, err := Stamp(samplePDF(), "abc123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, err := api.ReadAndValidate(context.Background(), bytes.NewReader(data), model.NewDefaultConfiguration())
+	if err != nil || ctx.EnsurePageCount() != nil || ctx.PageCount != 2 {
+		t.Fatal("the stamped PDF is damaged:", err)
+	}
+	if err := os.WriteFile(out, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := StoredFingerprint(out); got != "abc123" {
+		t.Errorf("stored %q", got)
+	}
+	os.WriteFile(out, []byte("not a pdf"), 0o644)
+	if StoredFingerprint(out) != "" {
+		t.Error("a fingerprint in a file that is not a PDF")
+	}
+	if StoredFingerprint(filepath.Join(filepath.Dir(out), "none.pdf")) != "" {
+		t.Error("a fingerprint in a missing file")
+	}
+}
