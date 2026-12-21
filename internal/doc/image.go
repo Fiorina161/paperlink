@@ -4,16 +4,16 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"image"
 	"image/color"
+	_ "image/gif" // registers GIF with image.Decode
 	"image/jpeg"
 	"image/png"
 	"slices"
 
-	"codeberg.org/go-pdf/fpdf"
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/tiff"
+	_ "golang.org/x/image/webp" // registers WebP with image.Decode
 )
 
 const (
@@ -21,47 +21,74 @@ const (
 	maxPixels = 200e6
 )
 
-// imagePages puts each image (each page of a TIFF) on its own page, in grays or,
-// with bw, in pure black and white.
-func imagePages(data []byte, f *Font, p Paper, bw bool) ([]byte, error) {
-	s := newSheet(f, p)
-	boxW, boxH := s.width(), s.bottom()-marginTop
+// picture is an image ready to be drawn: in grays or, with bw, in pure black
+// and white, and no larger than needed for printing.
+type picture struct {
+	data       []byte
+	kind       string // "JPG" or "PNG"
+	w, h       int    // pixels of data
+	natW, natH int    // pixels of the original, as displayed
+}
 
-	images, err := decodeImages(data)
+// renderPicture decodes one image and prepares it for a box of the given size.
+func renderPicture(decode decoder, bw bool, boxW, boxH float64) (picture, error) {
+	img, orientation, err := decode()
+	if err != nil {
+		return picture{}, err
+	}
+	b := img.Bounds()
+	natW, natH := b.Dx(), b.Dy()
+	if orientation >= 5 && orientation <= 8 {
+		natW, natH = natH, natW
+	}
+	gray := toGray(img, orientation, boxW/25.4*dpi, boxH/25.4*dpi)
+	stretchContrast(gray)
+
+	var buf bytes.Buffer
+	kind := "JPG"
+	if bw {
+		kind = "PNG"
+		err = png.Encode(&buf, threshold(gray))
+	} else {
+		err = jpeg.Encode(&buf, gray, &jpeg.Options{Quality: 90})
+	}
+	if err != nil {
+		return picture{}, err
+	}
+	g := gray.Bounds()
+	return picture{buf.Bytes(), kind, g.Dx(), g.Dy(), natW, natH}, nil
+}
+
+// imagePages puts each image (each page of a TIFF) on its own page.
+func imagePages(data []byte, f *Font, lay Layout, bw bool) ([]byte, error) {
+	s := newSheet(f, lay)
+	boxW, boxH := s.width(), s.bottom()-lay.Top
+	decoders, err := decodeImages(data)
 	if err != nil {
 		return nil, err
 	}
-	for i, decode := range images {
-		img, orientation, err := decode()
-		if err != nil {
-			return nil, err
-		}
-		gray := toGray(img, orientation, boxW/25.4*dpi, boxH/25.4*dpi)
-		stretchContrast(gray)
-
-		var buf bytes.Buffer
-		kind := "JPG"
-		if bw {
-			kind = "PNG"
-			err = png.Encode(&buf, threshold(gray))
-		} else {
-			err = jpeg.Encode(&buf, gray, &jpeg.Options{Quality: 90})
-		}
+	for i, decode := range decoders {
+		pic, err := renderPicture(decode, bw, boxW, boxH)
 		if err != nil {
 			return nil, err
 		}
 		if i > 0 {
 			s.newPage()
 		}
-		name := fmt.Sprintf("image%d", i)
-		options := fpdf.ImageOptions{ImageType: kind}
-		s.pdf.RegisterImageOptionsReader(name, options, &buf)
-		b := gray.Bounds()
-		scale := min(boxW/float64(b.Dx()), boxH/float64(b.Dy()))
-		w, h := float64(b.Dx())*scale, float64(b.Dy())*scale
-		s.pdf.ImageOptions(name, marginSide+(boxW-w)/2, marginTop+(boxH-h)/2, w, h, false, options, 0, "")
+		scale := min(boxW/float64(pic.w), boxH/float64(pic.h))
+		w, h := float64(pic.w)*scale, float64(pic.h)*scale
+		s.drawPicture(pic, lay.Side+(boxW-w)/2, lay.Top+(boxH-h)/2, w, h)
 	}
 	return s.bytes()
+}
+
+// pictureFromBytes prepares the first picture of an image file.
+func pictureFromBytes(data []byte, bw bool, boxW, boxH float64) (picture, error) {
+	decoders, err := decodeImages(data)
+	if err != nil {
+		return picture{}, err
+	}
+	return renderPicture(decoders[0], bw, boxW, boxH)
 }
 
 type decoder func() (image.Image, int, error)

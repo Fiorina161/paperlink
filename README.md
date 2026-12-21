@@ -1,23 +1,105 @@
 # paperlink
 
-Manages paper documents from an Obsidian vault.
+Prints the notes of an Obsidian vault that are marked for printing, as uniform,
+numbered, black-and-white-friendly PDFs.
 
-paperlink keeps a digital copy of every document you receive in a vault of plain
-files, and prints uniform, numbered, black-and-white-friendly PDFs from it. The
-vault is the master; print PDFs are made only when you ask for them.
+Every printout looks the same: a cover sheet, the text of the note, then the
+files it lists or embeds, each page stamped with the name of the note and its
+page number. Paper size and text size are set once for the vault.
 
-| Command | Purpose |
+## Use
+
+Mark a note for printing with a property:
+
+```yaml
+---
+print: page        # or booklet; none, or no property, means not printed
+---
+```
+
+Then run paperlink on the vault, or on a folder of it. It makes one PDF for each
+marked note.
+
+```sh
+paperlink                       # the marked notes in the current folder and below
+paperlink ~/Vault               # every marked note of the vault
+paperlink ~/Vault Documents     # only those under Documents/ (a folder of the vault)
+paperlink Documents/Sub         # a folder; the vault is found above it
+paperlink Documents/Note.md     # one note, printed even if it is not marked
+paperlink --dry-run ~/Vault     # list what would be printed
+paperlink --init ~/Vault        # write a commented paperlink.yaml
+paperlink --out ~/Prints ...    # choose the folder for the PDFs
+```
+
+The PDFs are named after the notes (`Note.pdf`, `Note-booklet.pdf`). Notes with the
+same name get a number. They go to `--out`, else to `output:` in the settings,
+else to the current folder, which must then be outside the vault.
+
+- `print: page` makes full pages. The margins on both sides leave room for hole
+  punching. Print double-sided.
+- `print: booklet` makes pages of half a sheet, two to a side in booklet order.
+  Print double-sided, flipping on the short edge, at actual size, then fold.
+
+Each document starts on a front side: it is padded with blank pages, numbered like
+the others, to an even number of pages (a multiple of four for a booklet).
+
+## Settings
+
+Everything that should not change from note to note is in `paperlink.yaml` at the
+root of the vault. paperlink finds it from the folder you give, going up, like
+git finds `.git`. Without one, the defaults apply.
+
+```yaml
+paper: letter      # or a4
+fontsize: 10       # body text, 9 to 12
+bw: false          # images in pure black and white instead of grays
+output: ~/Prints   # folder for the PDFs
+```
+
+## What is printed
+
+**The cover sheet** is always there, aligned right so that fasteners do not hide it:
+the name of the note (or its `id` property) large, in Arial Black if installed, the
+date, the title and the sender, and the list of every file with its pages. A file
+that cannot be printed is listed as not included, with the reason.
+
+**The note** is typeset with its headings, lists, tables, quotes, code (in
+monospace), task lists and pictures. The properties used are `id` (printed instead
+of the note name, if present), `title` (else the first heading), `date` (else the
+date the file was created) and `from`. All are optional.
+
+Obsidian's own syntax is handled: `[[wikilinks]]` become their text, `%%comments%%`
+and `==highlight==` marks disappear, callouts become quotes with a bold title,
+and the "mathematical" bold and italic letters pasted from social networks become
+real emphasis. Mermaid diagrams are printed as code.
+
+**Files** come after the note, in this order: the `files` property (names of files
+in the note's folder), then the files embedded in the note that are not pictures
+(`![[invoice.pdf]]`). Pictures embedded in the text (`![[photo.jpg]]` or
+`![](photo.jpg)`) are drawn where they are. Embedded files are found as Obsidian
+finds them: next to the note, from the root of the vault, or by name anywhere in it.
+
+| File | Handling |
 | --- | --- |
-| `scan` | Read a directory or a list of files into the vault as one numbered entry |
-| `print` | Create the printable PDF(s) for one or more entries |
-| `index` | Create a PDF index of the active entries |
+| PDF | Pages kept, shrunk to fit inside the margins |
+| JPEG, PNG, GIF, WebP, TIFF | One page per image (per page for TIFF), grayscale, contrast normalized |
+| Plain text, Markdown | Typeset |
+| Word, Excel, ODF | Converted through LibreOffice |
+| Anything else (HEIC, `.eml`, HTML, video, audio, ...) | Not converted; listed on the cover |
+
+In a booklet, pages of other documents are shrunk to the half page, and paperlink
+warns when that makes them much smaller. Use `print: page` for scans.
+
+Stamps read `Name · p. 2/5`, counting the cover and any blank page. Lines are never
+thinner than 0.5 pt, and nothing is lighter than a gray that prints solid.
 
 ## Install
 
 Download the archive for your system from the
 [releases page](https://github.com/Fiorina161/paperlink/releases), unpack it and
 put `paperlink` (`paperlink.exe` on Windows) somewhere on your `PATH`. Each is a
-single static binary.
+single static binary. Releases up to v0.1.0 have the earlier `scan`, `print` and
+`index` commands, which are not described here.
 
 | System | Archive |
 | --- | --- |
@@ -41,10 +123,9 @@ cd paperlink
 go build -o paperlink .        # on Windows: go build -o paperlink.exe .
 ```
 
-`scripts/release.sh <version>` builds the release archives into `dist/`.
-
-GitHub Actions tests every push on Linux, Windows and macOS. Pushing a tag such
-as `v0.2.0` also builds the archives and publishes them as a release.
+`scripts/release.sh <version>` builds the release archives into `dist/`. GitHub
+Actions tests every push on Linux, Windows and macOS; pushing a tag such as
+`v0.2.0` also builds the archives and publishes them as a release.
 
 ## Dependencies
 
@@ -54,6 +135,11 @@ as `v0.2.0` also builds the archives and publishes them as a release.
 | To run | The `paperlink` binary only; no Go needed | The binary only | The binary only |
 | Fonts | Arial is present; Helvetica Neue only if installed by the user | Helvetica Neue ships with the system | Install Liberation Sans or DejaVu Sans if no Helvetica or Arial is present |
 | Optional | LibreOffice, for Word, Excel and ODF files | LibreOffice | LibreOffice |
+
+The text font is the first installed of Helvetica Neue, Helvetica, Arial, Liberation
+Sans and DejaVu Sans; code and plain text use Menlo, Consolas, Courier New,
+Liberation Mono or DejaVu Sans Mono. The fonts used are embedded in the PDF, and
+paperlink prints which one it chose.
 
 Fonts on Linux, if needed:
 
@@ -74,110 +160,9 @@ sudo pacman -S libreoffice-fresh                   # Arch
 ```
 
 Without LibreOffice, only the conversion of office documents stops working: they
-are still copied into the vault, and the cover sheet lists them as not included.
-
-paperlink looks for LibreOffice on the `PATH` and in its usual install folder.
-Set `PAPERLINK_SOFFICE` to the program to use another one, or to `none` to
-disable it.
-
-## Configuration
-
-The vault path comes from, in order of priority:
-
-1. the `--vault PATH` option;
-2. the `PAPERLINK_VAULT` environment variable;
-3. the config file.
-
-| System | Config file |
-| --- | --- |
-| Windows | `%AppData%\paperlink\config.yaml` |
-| macOS | `~/Library/Application Support/paperlink/config.yaml` |
-| Linux | `~/.config/paperlink/config.yaml` |
-
-```yaml
-vault: ~/Documents/Vault
-paper: letter          # or a4
-```
-
-Paper size is also set with `--paper` or `PAPERLINK_PAPER`. `PAPERLINK_CONFIG`
-names another config file.
-
-`paperlink config` opens the config file in `$VISUAL` or `$EDITOR`, or else in
-the system's text editor (Notepad on Windows). It creates the file first if there
-is none.
-
-## Use
-
-```sh
-paperlink scan mydir                    # all files directly in mydir, sorted by name
-paperlink scan file1 file2 file3        # the listed files, in this order
-paperlink scan --dry-run mydir          # show the proposal, write nothing
-
-paperlink print 26-0012                 # one entry
-paperlink print 26-0012 26-0015         # several, in one PDF
-paperlink print 26-0001..26-0020        # a range within one year
-paperlink print 26-0012 26-0015 --separate --out prints/
-paperlink print 26-0012 --bw            # images in pure black and white
-paperlink print 26-0012 --booklet       # a folded booklet
-
-paperlink index                         # writes index.pdf
-paperlink index --out list.pdf
-```
-
-`scan` shows the number, the files and the date it proposes, asks for a title,
-sender, tags, date and page order, and writes only after you confirm. It never
-changes the source files. Hidden files in a scanned directory (such as
-`.DS_Store`) are ignored.
-
-`print` and `index` write to the current directory unless `--out` says otherwise,
-and refuse to write inside the vault.
-
-### What gets printed
-
-| Source | Handling |
-| --- | --- |
-| PDF | Pages kept, shrunk to fit inside the margins |
-| JPEG, PNG, TIFF | One page per image, grayscale, contrast normalized |
-| Plain text, Markdown | Typeset |
-| Word, Excel, ODF | Converted through LibreOffice |
-| Anything else (HEIC, `.eml`, HTML, video, audio, ...) | Not converted; listed on the cover |
-
-Every page is stamped `26-0012 · p. 2/5`. Each entry starts with a cover sheet
-(aligned right, clear of fasteners, with the number in Arial Black if installed)
-and is padded to an even number of pages, so it begins on a front side when
-printed on both sides. Both side margins are at least 15 mm, so the pages can be
-hole-punched on either side of the sheet.
-
-With `--booklet`, the same pages are placed two to a side on landscape sheets, in
-booklet order, at about two thirds of their size (65% on letter, 71% on A4).
-Print double-sided, **flipped on the short edge**, then fold the stack in half.
-Blank pages are added at the end to fill the last sheet. The file is named
-`26-0012-booklet.pdf`.
-
-## The vault
-
-```
-Vault/
-  Documents/          active entries
-    26-0012/
-      26-0012.md      note: frontmatter and description
-      01_scan_001.pdf
-      02_IMG_2041.jpg
-  Archive/            entries moved here whole
-  Index/              Obsidian Bases
-```
-
-Entries are numbered `YY-NNNN`. To archive an entry, move its folder from
-`Documents/` to `Archive/`. `[[26-0012]]` links keep working.
-
-Each note has the fields `id`, `year`, `seq`, `title`, `date`, `from`, `tags`
-and `files`. `files` is the page order used by `print`. Spaces in a tag are
-replaced with hyphens, as Obsidian tags cannot contain them.
-
-`Index/` holds the Bases for active, archived and all entries (by year and by
-sender). They need the Bases core plugin of a recent Obsidian, with the vault
-folder itself opened as the Obsidian vault. Files you have changed are not
-overwritten; delete one to get the original back on the next scan.
+are listed on the cover as not included. paperlink looks for LibreOffice on the
+`PATH` and in its usual install folder. Set `PAPERLINK_SOFFICE` to the program to
+use another one, or to `none` to disable it.
 
 ## Development
 

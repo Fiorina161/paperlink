@@ -26,6 +26,9 @@ var families = []string{"Helvetica Neue", "Helvetica", "Arial", "Liberation Sans
 // The entry number on the cover is set in this family where it is installed.
 const numberFamily = "Arial Black"
 
+// Monospace families for code and plain text, in order of preference.
+var monoFamilies = []string{"Menlo", "Consolas", "Courier New", "Liberation Mono", "DejaVu Sans Mono"}
+
 var styles = []string{"", "B", "I", "BI"}
 
 // Font is the sans-serif embedded in every PDF.
@@ -33,7 +36,14 @@ type Font struct {
 	Family string
 	Path   string // file of the regular face
 	faces  map[string][]byte
-	number []byte // numberFamily, or nil
+	number *extraFace // numberFamily, or nil
+	mono   *extraFace // the first of monoFamilies installed, or nil
+	glyphs *sfnt.Font
+}
+
+// extraFace is a single regular face used for one purpose.
+type extraFace struct {
+	data   []byte
 	glyphs *sfnt.Font
 }
 
@@ -77,7 +87,12 @@ func findFont(dirs []string) (*Font, error) {
 	for _, family := range families {
 		f, err := loadFont(family, found[family])
 		if err == nil {
-			f.number = f.loadNumberFace(found[numberFamily])
+			f.number = f.loadExtra(found[numberFamily], numberID)
+			for _, family := range monoFamilies {
+				if f.mono = f.loadExtra(found[family], monoID); f.mono != nil {
+					break
+				}
+			}
 			return f, nil
 		}
 	}
@@ -118,7 +133,7 @@ func indexFonts(path string, found map[string]map[string]face) {
 	}
 	for _, off := range offsets {
 		family, sub, ok := fontName(file, off)
-		if !ok || (family != numberFamily && !slices.Contains(families, family)) {
+		if !ok || !wantedFamily(family) {
 			continue
 		}
 		style, ok := styleNames[strings.ToLower(sub)]
@@ -300,34 +315,45 @@ func unicodeCMap(data []byte) []byte {
 	return data
 }
 
-// loadNumberFace returns the face for the entry number, or nil when it is not
+// loadExtra returns the regular face of a family, or nil when it is not
 // installed or cannot be embedded.
-func (f *Font) loadNumberFace(faces map[string]face) (data []byte) {
+func (f *Font) loadExtra(faces map[string]face, id string) (e *extraFace) {
 	source, ok := faces[""]
 	if !ok {
 		return nil
 	}
 	defer func() {
 		if recover() != nil {
-			data = nil
+			e = nil
 		}
 	}()
 	data, err := extract(source)
 	if err != nil {
 		return nil
 	}
+	glyphs, err := sfnt.Parse(unicodeCMap(data))
+	if err != nil {
+		return nil
+	}
 	probe := f.newPDF(Letter)
 	probe.AddPage()
-	probe.AddUTF8FontFromBytes(numberID, "", slices.Clone(data))
-	probe.SetFont(numberID, "", 10)
-	probe.Cell(50, 5, "26-0012")
+	probe.AddUTF8FontFromBytes(id, "", slices.Clone(data))
+	probe.SetFont(id, "", 10)
+	probe.Cell(50, 5, "26-0012 Probe")
 	if probe.Output(io.Discard) != nil {
 		return nil
 	}
-	return data
+	return &extraFace{data, glyphs}
 }
 
-const numberID = "number"
+func wantedFamily(family string) bool {
+	return family == numberFamily || slices.Contains(families, family) || slices.Contains(monoFamilies, family)
+}
+
+const (
+	numberID = "number"
+	monoID   = "mono"
+)
 
 const fontID = "body"
 
@@ -335,7 +361,6 @@ const fontID = "body"
 func (f *Font) newPDF(p Paper) *fpdf.Fpdf {
 	pdf := fpdf.NewCustom(&fpdf.InitType{UnitStr: "mm", Size: fpdf.SizeType{Wd: p.W, Ht: p.H}})
 	pdf.SetAutoPageBreak(false, 0)
-	pdf.SetMargins(marginSide, marginTop, marginSide)
 	pdf.SetCellMargin(0)
 	for _, style := range styles {
 		pdf.AddUTF8FontFromBytes(fontID, style, slices.Clone(f.faces[style]))
@@ -345,7 +370,9 @@ func (f *Font) newPDF(p Paper) *fpdf.Fpdf {
 
 // Clean makes a string safe to draw: composed accents, and "?" for characters
 // the font does not have.
-func (f *Font) Clean(s string) string {
+func (f *Font) Clean(s string) string { return f.clean(s, f.glyphs) }
+
+func (f *Font) clean(s string, glyphs *sfnt.Font) string {
 	var buf sfnt.Buffer
 	return strings.Map(func(r rune) rune {
 		switch {
@@ -358,7 +385,7 @@ func (f *Font) Clean(s string) string {
 		case r > 0xFFFF:
 			return '?'
 		}
-		if g, err := f.glyphs.GlyphIndex(&buf, r); err != nil || g == 0 {
+		if g, err := glyphs.GlyphIndex(&buf, r); err != nil || g == 0 {
 			return '?'
 		}
 		return r

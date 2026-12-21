@@ -18,6 +18,7 @@ func init() { api.DisableConfigDir() }
 
 // part is the pages one file (or a cover sheet) contributes.
 type part struct {
+	name  string // for messages
 	ctx   *model.Context
 	pages int
 	// fit shrinks pages of foreign documents inside the margins. Pages laid
@@ -51,7 +52,7 @@ func readPart(data []byte, fit bool) (p *part, err error) {
 			return nil, fmt.Errorf("page %d: %w", i, err)
 		}
 	}
-	return &part{ctx, ctx.PageCount, fit}, nil
+	return &part{"", ctx, ctx.PageCount, fit}, nil
 }
 
 func blankContext() (*model.Context, error) {
@@ -78,27 +79,36 @@ type outPage struct {
 }
 
 // assemble draws the stamps on empty pages and places the content under them.
-func assemble(pages []outPage, f *Font, p Paper) (result []byte, err error) {
+// It also returns the smallest scale at which the pages of each foreign
+// document were placed.
+func assemble(pages []outPage, f *Font, lay Layout) (result []byte, scales map[*part]float64, err error) {
 	defer recoverAsError(&err)
-	pdf := f.newPDF(p)
+	pdf := f.newPDF(lay.Paper)
+	width := lay.Paper.W - 2*lay.Side
 	for _, page := range pages {
 		pdf.AddPage()
 		pdf.SetFont(fontID, "", 9)
-		pdf.SetXY(marginSide, p.H-footerFromBottom-4)
-		pdf.CellFormat(p.W-2*marginSide, 4, page.stamp, "", 0, "C", false, 0, "")
+		stamp := page.stamp
+		for pdf.GetStringWidth(stamp) > width && len(stamp) > 4 { // a very long label
+			runes := []rune(stamp)
+			stamp = string(runes[:len(runes)-2]) + "…"
+		}
+		pdf.SetXY(lay.Side, lay.Paper.H-lay.Footer-4)
+		pdf.CellFormat(width, 4, stamp, "", 0, "C", false, 0, "")
 	}
 	var buf bytes.Buffer
 	if err := pdf.Output(&buf); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ctx := context.Background()
 	base, err := api.ReadContext(ctx, bytes.NewReader(buf.Bytes()), model.NewDefaultConfiguration())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := base.EnsurePageCount(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	scales = map[*part]float64{}
 	copiers := map[*part]*copier{}
 	for i, page := range pages {
 		if page.part == nil {
@@ -111,17 +121,21 @@ func assemble(pages []outPage, f *Font, p Paper) (result []byte, err error) {
 		}
 		src, err := c.page(page.page)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if err := place(base, i+1, src, page.part.fit, p); err != nil {
-			return nil, err
+		scale, err := place(base, i+1, src, page.part.fit, lay)
+		if err != nil {
+			return nil, nil, err
+		}
+		if old, ok := scales[page.part]; !ok || scale < old {
+			scales[page.part] = scale
 		}
 	}
 	var out bytes.Buffer
 	if err := api.WriteContext(ctx, base, &out); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return out.Bytes(), nil
+	return out.Bytes(), scales, nil
 }
 
 // matrix is a PDF transformation [a b c d e f].
@@ -131,9 +145,9 @@ func (m matrix) String() string {
 	return fmt.Sprintf("%.5f %.5f %.5f %.5f %.5f %.5f", m[0], m[1], m[2], m[3], m[4], m[5])
 }
 
-// placement maps a page box, turned clockwise by rotate, onto the target paper.
-// All lengths are in points.
-func placement(llx, lly, w, h float64, rotate int, fit bool, p Paper) matrix {
+// placement maps a page box, turned clockwise by rotate, onto the target page.
+// All lengths are in points. It also returns the scale.
+func placement(llx, lly, w, h float64, rotate int, fit bool, lay Layout) (matrix, float64) {
 	var m matrix
 	vw, vh := w, h // visible size
 	switch ((rotate % 360) + 360) % 360 {
@@ -150,18 +164,18 @@ func placement(llx, lly, w, h float64, rotate int, fit bool, p Paper) matrix {
 	m[4] -= m[0]*llx + m[2]*lly
 	m[5] -= m[1]*llx + m[3]*lly
 	if !fit {
-		return m
+		return m, 1
 	}
 	const pt = 1 / ptToMM
-	pageW, pageH := p.W*pt, p.H*pt
-	boxW, boxH := pageW-2*marginSide*pt, pageH-(marginTop+marginBottom)*pt
+	boxW := (lay.Paper.W - 2*lay.Side) * pt
+	boxH := (lay.Paper.H - lay.Top - lay.Bottom) * pt
 	scale := min(1, boxW/vw, boxH/vh)
 	for i := range m {
 		m[i] *= scale
 	}
-	m[4] += marginSide*pt + (boxW-vw*scale)/2
-	m[5] += marginBottom*pt + (boxH-vh*scale)/2
-	return m
+	m[4] += lay.Side*pt + (boxW-vw*scale)/2
+	m[5] += lay.Bottom*pt + (boxH-vh*scale)/2
+	return m, scale
 }
 
 // sourcePage is a page copied into the target document.
@@ -173,11 +187,12 @@ type sourcePage struct {
 	annotationMatrix []matrix
 }
 
-// place puts a copied page under the stamp of target page nr.
-func place(base *model.Context, nr int, src *sourcePage, fit bool, p Paper) error {
+// place puts a copied page under the stamp of target page nr. It returns the
+// scale it was drawn at.
+func place(base *model.Context, nr int, src *sourcePage, fit bool, lay Layout) (float64, error) {
 	d, _, attrs, err := base.PageDict(context.Background(), nr, false)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	resources := types.Dict{}
 	own := d["Resources"]
@@ -186,18 +201,18 @@ func place(base *model.Context, nr int, src *sourcePage, fit bool, p Paper) erro
 	}
 	shared, err := base.DereferenceDict(own)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	maps.Copy(resources, shared) // the original is shared by every page
 	xobjects := types.Dict{}
 	existing, err := base.DereferenceDict(resources["XObject"])
 	if err != nil {
-		return err
+		return 0, err
 	}
 	maps.Copy(xobjects, existing)
 
 	var content strings.Builder
-	m := placement(src.llx, src.lly, src.w, src.h, src.rotate, fit, p)
+	m, scale := placement(src.llx, src.lly, src.w, src.h, src.rotate, fit, lay)
 	xobjects["PlPage"] = src.form
 	fmt.Fprintf(&content, "q %s cm /PlPage Do\n", m)
 	for i, ref := range src.annotations {
@@ -211,7 +226,7 @@ func place(base *model.Context, nr int, src *sourcePage, fit bool, p Paper) erro
 
 	stream, err := newStream(base, []byte(content.String()), types.Dict{})
 	if err != nil {
-		return err
+		return 0, err
 	}
 	contents := types.Array{*stream}
 	switch old := d["Contents"].(type) {
@@ -222,7 +237,7 @@ func place(base *model.Context, nr int, src *sourcePage, fit bool, p Paper) erro
 		contents = append(contents, old)
 	}
 	d["Contents"] = contents
-	return nil
+	return scale, nil
 }
 
 func newStream(ctx *model.Context, content []byte, extra types.Dict) (*types.IndirectRef, error) {

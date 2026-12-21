@@ -1,0 +1,207 @@
+package doc
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/Fiorina161/paperlink/internal/vault"
+)
+
+// Options controls how notes are rendered.
+type Options struct {
+	Font     *Font
+	Paper    Paper
+	FontSize float64
+	BW       bool
+	Work     string // scratch folder for LibreOffice
+	Res      *vault.Resolver
+	Warnf    func(format string, args ...any)
+}
+
+// manifestItem is a file as listed on the cover sheet.
+type manifestItem struct {
+	name   string
+	part   *part
+	reason string // why it is not in the printout
+}
+
+// attachment is a file printed after the text of the note.
+type attachment struct {
+	name, path, missing string
+}
+
+// Build renders a note: a cover sheet, the text of the note, then every file it
+// lists or embeds. A booklet has pages half the size of a sheet, in booklet
+// order, two to a side. It returns the PDF and its number of pages.
+func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int, err error) {
+	lay, multiple := PageLayout(o.Paper, o.FontSize), 2 // the front and back of a sheet
+	if format == vault.Booklet {
+		lay, multiple = BookletLayout(o.Paper, o.FontSize), 4 // a sheet folded in two
+	}
+	label := n.Label()
+	warnf := func(format string, args ...any) { o.Warnf("%s: "+format, append([]any{label}, args...)...) }
+
+	var items []manifestItem
+	var attachments []attachment
+	seen := map[string]bool{}
+	add := func(name, path string) {
+		if !seen[path] {
+			seen[path] = true
+			attachments = append(attachments, attachment{name: name, path: path})
+		}
+	}
+	for _, name := range n.Files {
+		if !filepath.IsLocal(name) {
+			attachments = append(attachments, attachment{name: name, missing: "not a file inside the note's folder"})
+			continue
+		}
+		add(name, filepath.Join(n.Dir, name))
+	}
+	if strings.TrimSpace(n.Body) != "" {
+		pdf, refs, err := markdownPages(n, o, lay)
+		if err != nil {
+			return nil, 0, fmt.Errorf("the text of the note: %w", err)
+		}
+		p, err := readPart(pdf, false)
+		if err != nil {
+			return nil, 0, err
+		}
+		p.name = n.Name + ".md"
+		items = append(items, manifestItem{name: p.name, part: p})
+		for _, ref := range refs {
+			path, ok := o.Res.Find(n.Dir, ref)
+			if !ok {
+				attachments = append(attachments, attachment{name: ref, missing: "file not found in the vault"})
+				continue
+			}
+			add(filepath.Base(path), path)
+		}
+	}
+	for _, a := range attachments {
+		item := manifestItem{name: a.name, reason: a.missing}
+		if a.missing == "" {
+			p, err := convert(a.path, o, lay)
+			if err != nil {
+				item.reason = err.Error()
+			} else {
+				p.name = a.name
+				item.part = p
+			}
+		}
+		if item.reason != "" {
+			warnf("%s is not in the printout: %s", a.name, item.reason)
+		}
+		items = append(items, item)
+	}
+	if len(items) == 0 {
+		warnf("nothing to print but the cover sheet")
+	}
+
+	// The page ranges depend on the length of the cover, so lay it out again
+	// if it turns out longer than one page.
+	coverPages := 1
+	var cover *part
+	for range 3 {
+		pdf, err := coverSheet(n, items, coverPages, o, lay)
+		if err != nil {
+			return nil, 0, err
+		}
+		if cover, err = readPart(pdf, false); err != nil {
+			return nil, 0, err
+		}
+		if cover.pages == coverPages {
+			break
+		}
+		coverPages = cover.pages
+	}
+
+	var out []outPage
+	addPart := func(p *part) {
+		for i := 1; i <= p.pages; i++ {
+			out = append(out, outPage{part: p, page: i})
+		}
+	}
+	addPart(cover)
+	for _, item := range items {
+		if item.part != nil {
+			addPart(item.part)
+		}
+	}
+	for len(out)%multiple != 0 { // so that each document starts on a front side
+		out = append(out, outPage{})
+	}
+	for i := range out {
+		out[i].stamp = fmt.Sprintf("%s · p. %d/%d", label, i+1, len(out))
+	}
+
+	if format == vault.Booklet {
+		out = bookletOrder(out)
+	}
+	data, scales, err := assemble(out, o.Font, lay)
+	if err != nil {
+		return nil, 0, err
+	}
+	if format == vault.Booklet {
+		for p, scale := range scales {
+			if scale < 0.75 && p.name != "" {
+				warnf("%s is shrunk to %.0f%% to fit the booklet page; a full page prints it larger", p.name, scale*100)
+			}
+		}
+		if data, err = twoUp(data, o.Paper); err != nil {
+			return nil, 0, err
+		}
+	}
+	return data, len(out), nil
+}
+
+// convert turns one file into pages.
+func convert(path string, o Options, lay Layout) (p *part, err error) {
+	defer recoverAsError(&err)
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, errors.New("file is missing from the vault")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("not a regular file")
+	}
+	if reason := Unprintable(path); reason != "" {
+		return nil, errors.New(reason)
+	}
+	kind := KindOf(path)
+	if kind == Office {
+		data, err := officePDF(path, o.Work)
+		if err != nil {
+			return nil, err
+		}
+		return readPart(data, true)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	switch kind {
+	case PDF:
+		return readPart(data, true)
+	case Image:
+		data, err = imagePages(data, o.Font, lay, o.BW)
+	case Text:
+		data, err = textPages(data, o.Font, lay)
+	case Markdown:
+		note := vault.ParseNote(path, data)
+		var refs []string
+		if data, refs, err = markdownPages(note, o, lay); err == nil && len(refs) > 0 {
+			o.Warnf("%s: files embedded in an attached note are not printed", filepath.Base(path))
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return readPart(data, false)
+}

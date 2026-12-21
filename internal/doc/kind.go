@@ -24,7 +24,7 @@ const (
 
 var kinds = map[string]Kind{
 	".pdf": PDF,
-	".jpg": Image, ".jpeg": Image, ".png": Image, ".tif": Image, ".tiff": Image,
+	".jpg": Image, ".jpeg": Image, ".png": Image, ".tif": Image, ".tiff": Image, ".gif": Image, ".webp": Image,
 	".txt": Text, ".text": Text,
 	".md": Markdown, ".markdown": Markdown,
 	".doc": Office, ".docx": Office, ".dot": Office, ".dotx": Office,

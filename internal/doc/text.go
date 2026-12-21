@@ -10,8 +10,6 @@ import (
 	"golang.org/x/text/encoding/unicode"
 )
 
-const textSize = 10.0
-
 // decodeText reads UTF-8, UTF-16 with a byte order mark, or Windows-1252.
 func decodeText(data []byte) (string, error) {
 	var s string
@@ -54,19 +52,20 @@ func expandTabs(line string) string {
 	return b.String()
 }
 
-// textPages typesets plain text. A form feed starts a new page.
-func textPages(data []byte, f *Font, p Paper) ([]byte, error) {
+// textPages typesets plain text in monospace, so that columns line up. A form
+// feed starts a new page.
+func textPages(data []byte, f *Font, lay Layout) ([]byte, error) {
 	text, err := decodeText(data)
 	if err != nil {
 		return nil, err
 	}
-	s := newSheet(f, p)
+	s := newSheet(f, lay)
 	for i, page := range strings.Split(strings.TrimRight(text, "\n\f"), "\f") {
 		if i > 0 {
 			s.newPage()
 		}
 		for _, line := range strings.Split(page, "\n") {
-			s.flow([]run{{expandTabs(line), ""}}, 0, textSize, nil)
+			s.flow([]run{{expandTabs(line), "M"}}, 0, lay.FontSize*0.9, nil)
 		}
 	}
 	return s.bytes()

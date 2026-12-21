@@ -2,57 +2,32 @@ package doc
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"unicode"
 
 	"codeberg.org/go-pdf/fpdf"
 )
 
-// Paper is a page size in millimetres.
-type Paper struct{ W, H float64 }
-
-// The supported paper sizes.
-var (
-	Letter = Paper{215.9, 279.4}
-	A4     = Paper{210, 297}
-)
-
-// PaperByName returns A4 for "a4" and Letter otherwise.
-func PaperByName(name string) Paper {
-	if name == "a4" {
-		return A4
-	}
-	return Letter
-}
-
-// Margins in millimetres. Both sides leave room for hole punching, because the
-// binding edge is on the right of the back side in duplex printing.
-const (
-	marginSide       = 15.0
-	marginTop        = 12.0
-	marginBottom     = 16.0
-	footerFromBottom = 8.0
-
-	rule    = 0.2 // line width, a little over 0.5 pt
-	ptToMM  = 25.4 / 72
-	leading = 1.35 // line height as a multiple of the font size
-)
-
-// run is a piece of text in one style.
+// run is a piece of text in one style: "", "B", "I", "BI", or "M" for monospace.
 type run struct {
 	text, style string
 }
 
 // sheet lays out text from the top of a page, adding pages as needed.
 type sheet struct {
-	pdf   *fpdf.Fpdf
-	font  *Font
-	paper Paper
-	y     float64
+	pdf      *fpdf.Fpdf
+	font     *Font
+	lay      Layout
+	y        float64
+	monoOn   bool
+	numberOn bool
+	pictures int
 }
 
-func newSheet(f *Font, p Paper) *sheet {
-	s := &sheet{pdf: f.newPDF(p), font: f, paper: p}
+func newSheet(f *Font, lay Layout) *sheet {
+	s := &sheet{pdf: f.newPDF(lay.Paper), font: f, lay: lay}
+	s.pdf.SetMargins(lay.Side, lay.Top, lay.Side)
 	s.pdf.SetLineWidth(rule)
 	s.newPage()
 	return s
@@ -60,27 +35,58 @@ func newSheet(f *Font, p Paper) *sheet {
 
 func (s *sheet) newPage() {
 	s.pdf.AddPage()
-	s.y = marginTop
+	s.y = s.lay.Top
 }
 
-func (s *sheet) width() float64  { return s.paper.W - 2*marginSide }
-func (s *sheet) bottom() float64 { return s.paper.H - marginBottom }
+func (s *sheet) width() float64  { return s.lay.Paper.W - 2*s.lay.Side }
+func (s *sheet) bottom() float64 { return s.lay.Paper.H - s.lay.Bottom }
 
 // need starts a new page unless h millimetres are left on this one.
 func (s *sheet) need(h float64) {
-	if s.y+h > s.bottom() && s.y > marginTop {
+	if s.y+h > s.bottom() && s.y > s.lay.Top {
 		s.newPage()
 	}
 }
 
 func (s *sheet) gap(h float64) {
-	if s.y > marginTop {
+	if s.y > s.lay.Top {
 		s.y += h
 	}
 }
 
+// mono reports whether monospace text is available, registering the face on
+// first use so that documents without code do not embed it.
+func (s *sheet) mono() bool {
+	if s.font.mono == nil {
+		return false
+	}
+	if !s.monoOn {
+		s.pdf.AddUTF8FontFromBytes(monoID, "", slices.Clone(s.font.mono.data))
+		s.monoOn = true
+	}
+	return true
+}
+
+func (s *sheet) setFont(style string, size float64) {
+	switch {
+	case style == "M" && s.mono():
+		s.pdf.SetFont(monoID, "", size)
+	case style == "M":
+		s.pdf.SetFont(fontID, "", size)
+	default:
+		s.pdf.SetFont(fontID, style, size)
+	}
+}
+
+func (s *sheet) clean(text, style string) string {
+	if style == "M" && s.mono() {
+		return s.font.clean(text, s.font.mono.glyphs)
+	}
+	return s.font.Clean(text)
+}
+
 func (s *sheet) stringWidth(text, style string, size float64) float64 {
-	s.pdf.SetFont(fontID, style, size)
+	s.setFont(style, size)
 	return s.pdf.GetStringWidth(text)
 }
 
@@ -103,7 +109,7 @@ func (s *sheet) wrap(runs []run, width, size float64) [][]run {
 		used += w
 	}
 	for _, r := range runs {
-		for i, part := range strings.Split(s.font.Clean(r.text), "\n") {
+		for i, part := range strings.Split(s.clean(r.text, r.style), "\n") {
 			if i > 0 {
 				flush()
 			}
@@ -157,7 +163,7 @@ func words(s string) []string {
 // line draws one wrapped line with its top at y.
 func (s *sheet) line(x, y float64, line []run, size float64) {
 	for _, r := range line {
-		s.pdf.SetFont(fontID, r.style, size)
+		s.setFont(r.style, size)
 		s.pdf.Text(x, y+size*ptToMM, r.text)
 		x += s.pdf.GetStringWidth(r.text)
 	}
@@ -172,9 +178,18 @@ func (s *sheet) flow(runs []run, indent, size float64, each func(top, height flo
 		if each != nil {
 			each(s.y, h)
 		}
-		s.line(marginSide+indent, s.y, line, size)
+		s.line(s.lay.Side+indent, s.y, line, size)
 		s.y += h
 	}
+}
+
+// drawPicture places a prepared picture.
+func (s *sheet) drawPicture(p picture, x, y, w, h float64) {
+	s.pictures++
+	name := "picture" + string(rune('a'+s.pictures%26)) + string(rune('0'+s.pictures/26%10)) + string(rune('0'+s.pictures/260))
+	options := fpdf.ImageOptions{ImageType: p.kind}
+	s.pdf.RegisterImageOptionsReader(name, options, bytes.NewReader(p.data))
+	s.pdf.ImageOptions(name, x, y, w, h, false, options, 0, "")
 }
 
 func (s *sheet) bytes() ([]byte, error) {

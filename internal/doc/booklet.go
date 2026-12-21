@@ -9,7 +9,8 @@ import (
 
 // bookletOrder pads the pages to a multiple of four and returns them in saddle
 // stitch order (n, 1, 2, n-1, n-2, 3, ...): taken two at a time, they are the
-// sides of the sheets of a booklet. Stamps stay with their pages.
+// sides of the sheets of a booklet. Stamps stay with their pages. Build pads
+// them itself, so that the blank pages are numbered too.
 func bookletOrder(pages []outPage) []outPage {
 	for len(pages)%4 != 0 {
 		pages = append(pages, outPage{})
