@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Fiorina161/paperlink/internal/typeset"
 	"github.com/Fiorina161/paperlink/internal/vault"
 )
 
@@ -47,22 +48,15 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 
 	var items []manifestItem
 	var attachments []attachment
-	seen := map[string]bool{}
+	seen := map[string]bool{n.Path: true} // a note is not a file of itself
 	add := func(name, path string) {
 		if !seen[path] {
 			seen[path] = true
 			attachments = append(attachments, attachment{name: name, path: path})
 		}
 	}
-	for _, name := range n.Files {
-		if !filepath.IsLocal(name) {
-			attachments = append(attachments, attachment{name: name, missing: "not a file inside the note's folder"})
-			continue
-		}
-		add(name, filepath.Join(n.Dir, name))
-	}
 	if strings.TrimSpace(n.Body) != "" {
-		pdf, refs, err := markdownPages(n, o, lay)
+		pdf, err := typesetNote(n.Body, n.Dir, o, lay)
 		if err != nil {
 			return nil, 0, fmt.Errorf("the text of the note: %w", err)
 		}
@@ -72,13 +66,23 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 		}
 		p.name = n.Name + ".md"
 		items = append(items, manifestItem{name: p.name, part: p})
-		for _, ref := range refs {
-			path, ok := o.Res.Find(n.Dir, ref)
-			if !ok {
-				attachments = append(attachments, attachment{name: ref, missing: "file not found in the vault"})
-				continue
+	}
+	for _, name := range n.Files {
+		if !filepath.IsLocal(name) {
+			attachments = append(attachments, attachment{name: name, missing: "not a file inside the note's folder"})
+			continue
+		}
+		add(name, filepath.Join(n.Dir, name))
+	}
+	if n.All {
+		list, err := os.ReadDir(n.Dir)
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, e := range list { // sorted by name
+			if e.Type().IsRegular() && !strings.HasPrefix(e.Name(), ".") && !seen[filepath.Join(n.Dir, e.Name())] {
+				add(e.Name(), filepath.Join(n.Dir, e.Name()))
 			}
-			add(filepath.Base(path), path)
 		}
 	}
 	for _, a := range attachments {
@@ -195,13 +199,19 @@ func convert(path string, o Options, lay Layout) (p *part, err error) {
 		data, err = textPages(data, o.Font, lay)
 	case Markdown:
 		note := vault.ParseNote(path, data)
-		var refs []string
-		if data, refs, err = markdownPages(note, o, lay); err == nil && len(refs) > 0 {
-			o.Warnf("%s: files embedded in an attached note are not printed", filepath.Base(path))
-		}
+		data, err = typesetNote(note.Body, note.Dir, o, lay)
 	}
 	if err != nil {
 		return nil, err
 	}
 	return readPart(data, false)
+}
+
+// typesetNote sets Markdown on pages of the layout with pandoc and XeLaTeX.
+func typesetNote(text, dir string, o Options, lay Layout) ([]byte, error) {
+	return typeset.Render(typeset.Options{
+		Text: text, Dir: dir, Res: o.Res, Work: o.Work,
+		PaperW: lay.Paper.W, PaperH: lay.Paper.H, Side: lay.Side, Top: lay.Top, Bottom: lay.Bottom,
+		FontSize: int(lay.FontSize + 0.5), Warnf: o.Warnf,
+	})
 }

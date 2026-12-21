@@ -28,18 +28,17 @@ const ConfigTemplate = `# paperlink settings for this vault. Remove the "#" to c
 # Print images in pure black and white instead of grays.
 # bw: false
 
-# Folder for the PDFs, ~ allowed, relative to the vault otherwise. Without it,
-# PDFs go to the current folder, which must then be outside the vault.
-# output: ~/Documents/Prints
+# Folder for the PDFs, ~ allowed, relative to the vault otherwise. Required.
+output: ~/Documents/Prints
 `
 
 // Settings are the vault-wide options. They are the same for every note, so
 // that all printouts look alike.
 type Settings struct {
-	Paper    string  `yaml:"paper"`
-	FontSize float64 `yaml:"fontsize"`
-	BW       bool    `yaml:"bw"`
-	Output   string  `yaml:"output"`
+	Paper    string `yaml:"paper"`
+	FontSize int    `yaml:"fontsize"`
+	BW       bool   `yaml:"bw"`
+	Output   string `yaml:"output"`
 
 	Root string `yaml:"-"` // folder holding paperlink.yaml; "" without a vault
 }
@@ -94,7 +93,7 @@ func LoadSettings(root string) (Settings, error) {
 		s.FontSize = 10
 	}
 	if s.FontSize < 9 || s.FontSize > 12 {
-		return s, fmt.Errorf("%s: fontsize must be between 9 and 12, not %v", path, s.FontSize)
+		return s, fmt.Errorf("%s: fontsize must be between 9 and 12, not %d", path, s.FontSize)
 	}
 	if s.Output != "" {
 		if s.Output, err = expandOutput(s.Output, root); err != nil {

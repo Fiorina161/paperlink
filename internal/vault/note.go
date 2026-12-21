@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,6 +38,7 @@ type Note struct {
 	Date  time.Time // the date property, else the creation date of the file
 	Print Format
 	Files []string // the files property: attachments in the note's folder, in page order
+	All   bool     // files: * , every file of the note's folder
 	Body  string   // the text after the properties
 
 	Warnings []string // problems found while reading
@@ -58,6 +60,8 @@ func (n Note) DateString() string {
 	return n.Date.Format(DateLayout)
 }
 
+var reAllFiles = regexp.MustCompile(`(?m)^files:[ \t]*(?:\*|\[[ \t]*\*[ \t]*\])[ \t]*$`)
+
 // ReadNote reads a note from disk.
 func ReadNote(path string) (Note, error) {
 	data, err := os.ReadFile(path)
@@ -78,6 +82,7 @@ func ParseNote(path string, data []byte) Note {
 		Name: strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))}
 	front, body := splitFrontMatter(string(data))
 	n.Body = body
+	front = reAllFiles.ReplaceAllString(front, `files: "*"`) // a bare * is a YAML alias
 
 	var fields map[string]yaml.Node
 	if front != "" {
@@ -103,6 +108,12 @@ func ParseNote(path string, data []byte) Note {
 		}
 	} else if v := text("files"); v != "" {
 		n.Files = []string{v}
+	}
+	if i := slices.Index(n.Files, "*"); i >= 0 {
+		n.All = true
+		if n.Files = slices.Delete(n.Files, i, i+1); len(n.Files) == 0 {
+			n.Files = nil
+		}
 	}
 
 	switch v := strings.ToLower(text("print")); v {

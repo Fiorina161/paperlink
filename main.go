@@ -28,12 +28,12 @@ note under the folder (the current folder by default) becomes a PDF, with a
 cover sheet, the text of the note and the files it lists or embeds. A note
 named as the folder is printed whatever its property says.
 
-The vault is the folder holding paperlink.yaml; without it paperlink looks in
-the folder and the ones above it, and without any, uses the default settings.
+The vault is the folder holding paperlink.yaml (create it with --init); given
+a folder, paperlink looks for it in that folder and the ones above. The PDFs are
+named after the notes and go to the output folder set in paperlink.yaml.
 A folder given with a vault is looked up in the current folder, then in the vault.
 
 Options:
-  --out DIR     folder for the PDFs (or  output:  in paperlink.yaml)
   --dry-run     list what would be printed, write nothing
   --init        write a commented paperlink.yaml in the vault folder
   --version
@@ -60,7 +60,6 @@ func main() {
 
 func (a *app) run(args []string) error {
 	fs := flag.NewFlagSet("paperlink", flag.ContinueOnError)
-	out := fs.String("out", "", "folder for the PDFs")
 	dryRun := fs.Bool("dry-run", false, "list what would be printed")
 	initFlag := fs.Bool("init", false, "write paperlink.yaml")
 	showVersion := fs.Bool("version", false, "print the version")
@@ -101,6 +100,9 @@ func (a *app) run(args []string) error {
 	if err != nil {
 		return err
 	}
+	if settings.Output == "" {
+		return fmt.Errorf("no output folder: set output: in %s", filepath.Join(root, vault.ConfigFile))
+	}
 
 	var notes []vault.Note
 	if info, err := os.Stat(target); err == nil && info.Mode().IsRegular() {
@@ -123,18 +125,14 @@ func (a *app) run(args []string) error {
 		return nil
 	}
 
-	dest, err := outputDir(*out, settings)
-	if err != nil {
-		return err
-	}
 	names := pdfNames(notes)
 	if *dryRun {
 		for i, n := range notes {
-			fmt.Fprintf(a.out, "%-8s %s -> %s\n", n.Print, n.Path, filepath.Join(dest, names[i]))
+			fmt.Fprintf(a.out, "%-8s %s -> %s\n", n.Print, n.Path, filepath.Join(settings.Output, names[i]))
 		}
 		return nil
 	}
-	return a.printAll(notes, names, dest, settings, root, target)
+	return a.printAll(notes, names, settings)
 }
 
 // locate finds the vault and the folder (or note) to print from the arguments.
@@ -165,40 +163,20 @@ func locate(operands []string) (root, target string, err error) {
 		if info, err := os.Stat(target); err == nil && !info.IsDir() {
 			dir = filepath.Dir(target)
 		}
-		root = vault.FindRoot(dir)
+		if root = vault.FindRoot(dir); root == "" {
+			return "", "", fmt.Errorf("%s is not in a vault: no %s in it or above it (create one with paperlink --init)", target, vault.ConfigFile)
+		}
 	}
-	if root != "" {
-		if root, err = filepath.Abs(root); err != nil {
-			return "", "", err
-		}
-		if abs, err := filepath.Abs(target); err == nil && !vault.Within(root, abs) {
-			return "", "", fmt.Errorf("%s is not inside the vault %s", target, root)
-		}
+	if root, err = filepath.Abs(root); err != nil {
+		return "", "", err
+	}
+	if abs, err := filepath.Abs(target); err == nil && !vault.Within(root, abs) {
+		return "", "", fmt.Errorf("%s is not inside the vault %s", target, root)
 	}
 	if target, err = filepath.Abs(target); err != nil {
 		return "", "", err
 	}
 	return root, target, nil
-}
-
-// outputDir is --out, else the output setting, else the current folder, unless
-// that is inside the vault: the vault holds notes, not printouts.
-func outputDir(flagValue string, s vault.Settings) (string, error) {
-	switch {
-	case flagValue != "":
-		return filepath.Abs(flagValue)
-	case s.Output != "":
-		return s.Output, nil
-	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return "", err
-	}
-	if s.Root != "" && vault.Within(s.Root, cwd) {
-		return "", fmt.Errorf("the current folder is inside the vault; use --out, or set output: in %s",
-			filepath.Join(s.Root, vault.ConfigFile))
-	}
-	return cwd, nil
 }
 
 // pdfNames names the PDF of each note after it; equal names get a number.
@@ -207,9 +185,6 @@ func pdfNames(notes []vault.Note) []string {
 	used := map[string]bool{}
 	for i, n := range notes {
 		stem := n.Name
-		if n.Print == vault.Booklet {
-			stem += "-booklet"
-		}
 		name := stem + ".pdf"
 		for k := 2; used[strings.ToLower(name)]; k++ {
 			name = fmt.Sprintf("%s-%d.pdf", stem, k)
@@ -220,7 +195,7 @@ func pdfNames(notes []vault.Note) []string {
 	return names
 }
 
-func (a *app) printAll(notes []vault.Note, names []string, dest string, s vault.Settings, root, target string) error {
+func (a *app) printAll(notes []vault.Note, names []string, s vault.Settings) error {
 	font, err := doc.FindFont()
 	if err != nil {
 		return err
@@ -231,20 +206,14 @@ func (a *app) printAll(notes []vault.Note, names []string, dest string, s vault.
 		return err
 	}
 	defer os.RemoveAll(work)
-	if root == "" {
-		root = target
-		if info, err := os.Stat(target); err == nil && !info.IsDir() {
-			root = filepath.Dir(target)
-		}
-	}
-	options := doc.Options{Font: font, Paper: doc.PaperByName(s.Paper), FontSize: s.FontSize, BW: s.BW,
-		Work: work, Res: vault.NewResolver(root), Warnf: a.warnf}
+	options := doc.Options{Font: font, Paper: doc.PaperByName(s.Paper), FontSize: float64(s.FontSize), BW: s.BW,
+		Work: work, Res: vault.NewResolver(s.Root), Warnf: a.warnf}
 
 	failed := 0
 	for i, n := range notes {
 		data, pages, err := doc.Build(n, n.Print, options)
 		if err == nil {
-			err = writeFile(filepath.Join(dest, names[i]), data)
+			err = writeFile(filepath.Join(s.Output, names[i]), data)
 		}
 		if err != nil {
 			a.warnf("%s: %v", n.Path, err)
@@ -255,7 +224,7 @@ func (a *app) printAll(notes []vault.Note, names []string, dest string, s vault.
 		if n.Print == vault.Booklet {
 			detail = fmt.Sprintf("%d pages, %d sheets", pages, pages/4)
 		}
-		fmt.Fprintf(a.out, "Wrote %s (%s)\n", filepath.Join(dest, names[i]), detail)
+		fmt.Fprintf(a.out, "Wrote %s (%s)\n", filepath.Join(s.Output, names[i]), detail)
 		if n.Print == vault.Booklet {
 			fmt.Fprintln(a.out, "  print double-sided, flipping on the short edge, at actual size")
 		}

@@ -68,7 +68,7 @@ func TestSettings(t *testing.T) {
 	if _, err := WriteConfig(fresh); err != nil {
 		t.Fatal(err)
 	}
-	if s, err := LoadSettings(fresh); err != nil || s.Paper != "letter" || s.Output != "" {
+	if s, err := LoadSettings(fresh); err != nil || s.Paper != "letter" || s.Output == "" {
 		t.Errorf("template: %+v %v", s, err)
 	}
 	if _, err := WriteConfig(fresh); err == nil {
@@ -103,7 +103,11 @@ func TestParseNote(t *testing.T) {
 		}},
 		{"never closed", "---\ntitle: A\nno end", func(n Note) bool { return n.Title == "Brakes" && strings.HasPrefix(n.Body, "---") }},
 		{"empty properties", "---\n---\ntext", func(n Note) bool { return n.Body == "text" }},
-		{"one file", "---\nfiles: scan.pdf\n---\n", func(n Note) bool { return slices.Equal(n.Files, []string{"scan.pdf"}) }},
+		{"one file", "---\nfiles: scan.pdf\n---\n", func(n Note) bool { return slices.Equal(n.Files, []string{"scan.pdf"}) && !n.All }},
+		{"all files", "---\nfiles: *\nprint: page\n---\n", func(n Note) bool { return n.All && n.Files == nil && n.Print == Page }},
+		{"all files quoted", "---\nfiles: \"*\"\n---\n", func(n Note) bool { return n.All && n.Files == nil }},
+		{"all files in a list", "---\nfiles: [*]\n---\n", func(n Note) bool { return n.All && n.Files == nil }},
+		{"all and more", "---\nfiles:\n  - b.pdf\n  - \"*\"\n---\n", func(n Note) bool { return n.All && slices.Equal(n.Files, []string{"b.pdf"}) }},
 	}
 	for _, c := range cases {
 		if n := ParseNote(path, []byte(c.text)); !c.check(n) {

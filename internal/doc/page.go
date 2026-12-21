@@ -2,6 +2,7 @@ package doc
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"strings"
 	"unicode"
@@ -186,7 +187,7 @@ func (s *sheet) flow(runs []run, indent, size float64, each func(top, height flo
 // drawPicture places a prepared picture.
 func (s *sheet) drawPicture(p picture, x, y, w, h float64) {
 	s.pictures++
-	name := "picture" + string(rune('a'+s.pictures%26)) + string(rune('0'+s.pictures/26%10)) + string(rune('0'+s.pictures/260))
+	name := fmt.Sprintf("picture%d", s.pictures)
 	options := fpdf.ImageOptions{ImageType: p.kind}
 	s.pdf.RegisterImageOptionsReader(name, options, bytes.NewReader(p.data))
 	s.pdf.ImageOptions(name, x, y, w, h, false, options, 0, "")

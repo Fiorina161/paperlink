@@ -21,11 +21,12 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
-      - name: Install fonts and LibreOffice
+      - name: Install fonts, pandoc, TeX and LibreOffice
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y fonts-liberation libreoffice-writer-nogui
+          sudo apt-get install -y fonts-liberation libreoffice-writer-nogui fontconfig \
+            pandoc texlive-xetex texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended lmodern
       - run: go vet ./...
       - run: go test -v -count=1 ./...
 

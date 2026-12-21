@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Fiorina161/paperlink/internal/doc"
+	"github.com/Fiorina161/paperlink/internal/typeset"
 	"github.com/Fiorina161/paperlink/internal/vault"
 )
 
@@ -34,6 +35,9 @@ func write(t *testing.T, path, content string) string {
 func needFont(t *testing.T) {
 	t.Helper()
 	if _, err := doc.FindFont(); err != nil {
+		t.Skip(err)
+	}
+	if err := typeset.Available(); err != nil {
 		t.Skip(err)
 	}
 }
@@ -74,6 +78,23 @@ func pdfs(t *testing.T, dir string) []string {
 	return names
 }
 
+// planned lists the output names a dry run reports, sorted by note path.
+func planned(t *testing.T, args ...string) []string {
+	t.Helper()
+	out, err := paperlink(t, append([]string{"--dry-run"}, args...)...)
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	var names []string
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		if _, to, ok := strings.Cut(line, " -> "); ok {
+			names = append(names, filepath.Base(to))
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
 func TestPrintVault(t *testing.T) {
 	needFont(t)
 	root, prints := makeVault(t)
@@ -83,7 +104,7 @@ func TestPrintVault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err, out)
 	}
-	want := []string{"a.pdf", "b-booklet.pdf", "e.pdf", "f.pdf"}
+	want := []string{"a.pdf", "b.pdf", "e.pdf", "f.pdf"}
 	if got := pdfs(t, prints); !slices.Equal(got, want) {
 		t.Errorf("printed %v, want %v\n%s", got, want, out)
 	}
@@ -93,105 +114,97 @@ func TestPrintVault(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "Documents", "a.pdf")); err == nil {
 		t.Error("a PDF was written into the vault")
 	}
-
-	// A folder, named after the vault, looked up from the vault when it is not here.
-	os.RemoveAll(prints)
-	if out, err := paperlink(t, root, "Documents"); err != nil {
+	// Printing again replaces the PDFs.
+	if out, err := paperlink(t, root, "Archive"); err != nil {
 		t.Fatal(err, out)
 	}
-	if got := pdfs(t, prints); !slices.Equal(got, []string{"a.pdf", "b-booklet.pdf", "e.pdf"}) {
-		t.Errorf("Documents: %v", got)
-	}
-	os.RemoveAll(prints)
-	if out, err := paperlink(t, root, filepath.Join(root, "Archive")); err != nil {
-		t.Fatal(err, out)
-	}
-	if got := pdfs(t, prints); !slices.Equal(got, []string{"f.pdf"}) {
-		t.Errorf("Archive: %v", got)
+	if got := pdfs(t, prints); !slices.Equal(got, want) {
+		t.Errorf("printed %v", got)
 	}
 }
 
-func TestPrintFromInsideTheVault(t *testing.T) {
-	needFont(t)
-	root, prints := makeVault(t)
-	t.Chdir(filepath.Join(root, "Documents", "Sub"))
-	if out, err := paperlink(t); err != nil {
-		t.Fatal(err, out)
+func TestArguments(t *testing.T) {
+	root, _ := makeVault(t)
+	docs := filepath.Join(root, "Documents")
+	all := []string{"a.pdf", "b.pdf", "e.pdf", "f.pdf"}
+
+	t.Chdir(t.TempDir())
+	if got := planned(t, root); !slices.Equal(got, all) {
+		t.Errorf("vault: %v", got)
 	}
-	if got := pdfs(t, prints); !slices.Equal(got, []string{"e.pdf"}) {
-		t.Errorf("printed %v", got)
+	// A folder named after the vault is looked up here first, then in the vault.
+	if got := planned(t, root, "Documents"); !slices.Equal(got, []string{"a.pdf", "b.pdf", "e.pdf"}) {
+		t.Errorf("vault and folder: %v", got)
 	}
-	// One argument is the folder; the vault is found above it.
-	os.RemoveAll(prints)
-	if out, err := paperlink(t, ".."); err != nil {
-		t.Fatal(err, out)
+	if got := planned(t, root, filepath.Join(root, "Archive")); !slices.Equal(got, []string{"f.pdf"}) {
+		t.Errorf("vault and absolute folder: %v", got)
 	}
-	if got := pdfs(t, prints); !slices.Equal(got, []string{"a.pdf", "b-booklet.pdf", "e.pdf"}) {
+	// One folder: the vault is found above it.
+	if got := planned(t, docs); !slices.Equal(got, []string{"a.pdf", "b.pdf", "e.pdf"}) {
+		t.Errorf("folder: %v", got)
+	}
+	// A note on its own is printed even though it is not marked.
+	if got := planned(t, filepath.Join(docs, "d.md")); !slices.Equal(got, []string{"d.pdf"}) {
+		t.Errorf("note: %v", got)
+	}
+
+	t.Chdir(filepath.Join(docs, "Sub"))
+	if got := planned(t); !slices.Equal(got, []string{"e.pdf"}) {
+		t.Errorf("current folder: %v", got)
+	}
+	if got := planned(t, ".."); !slices.Equal(got, []string{"a.pdf", "b.pdf", "e.pdf"}) {
 		t.Errorf("..: %v", got)
-	}
-	// A note named on its own always prints.
-	os.RemoveAll(prints)
-	if out, err := paperlink(t, filepath.Join(root, "Documents", "d.md")); err != nil {
-		t.Fatal(err, out)
-	}
-	if got := pdfs(t, prints); !slices.Equal(got, []string{"d.pdf"}) {
-		t.Errorf("d.md: %v", got)
 	}
 }
 
 func TestOutput(t *testing.T) {
-	needFont(t)
 	root, _ := makeVault(t)
-	write(t, filepath.Join(root, vault.ConfigFile), "") // no output folder
 	t.Chdir(filepath.Join(root, "Documents"))
+
+	// The output folder is only set in paperlink.yaml.
+	write(t, filepath.Join(root, vault.ConfigFile), "")
 	out, err := paperlink(t)
-	if err == nil || !strings.Contains(err.Error(), "inside the vault") {
-		t.Fatal("the vault is not a place for PDFs:", err, out)
+	if err == nil || !strings.Contains(err.Error(), "output:") {
+		t.Fatal("no output folder was not refused:", err, out)
 	}
-	if list, _ := os.ReadDir("."); slices.ContainsFunc(list, func(e os.DirEntry) bool { return strings.HasSuffix(e.Name(), ".pdf") }) {
-		t.Error("a PDF was written into the vault")
+	if _, err := paperlink(t, "--out", "x"); err == nil {
+		t.Error("--out is gone")
 	}
-	elsewhere := filepath.Join(t.TempDir(), "x")
-	if out, err := paperlink(t, "--out", elsewhere); err != nil {
-		t.Fatal(err, out)
+	// Relative to the vault, wherever the command runs from.
+	write(t, filepath.Join(root, vault.ConfigFile), "output: Prints/Here\n")
+	out, err = paperlink(t, "--dry-run")
+	if err != nil || !strings.Contains(out, filepath.Join(root, "Prints", "Here", "a.pdf")) {
+		t.Error(err, out)
 	}
-	if got := pdfs(t, elsewhere); len(got) != 3 {
-		t.Errorf("printed %v", got)
-	}
-	// Outside any vault, PDFs go to the current folder.
+	// Not in a vault at all.
 	plain := t.TempDir()
 	write(t, filepath.Join(plain, "n.md"), "---\nprint: page\n---\ntext\n")
 	t.Chdir(plain)
-	if out, err := paperlink(t); err != nil {
-		t.Fatal(err, out)
-	}
-	if got := pdfs(t, plain); !slices.Equal(got, []string{"n.pdf"}) {
-		t.Errorf("printed %v", got)
+	if out, err := paperlink(t); err == nil || !strings.Contains(err.Error(), "--init") {
+		t.Error("printed outside a vault:", err, out)
 	}
 }
 
 func TestSameNames(t *testing.T) {
-	needFont(t)
-	root, prints := makeVault(t)
+	root, _ := makeVault(t)
 	write(t, filepath.Join(root, "Archive", "a.md"), "---\nprint: page\n---\nsecond\n")
-	if out, err := paperlink(t, root, "--out", prints); err != nil {
-		t.Fatal(err, out)
-	}
-	if got := pdfs(t, prints); !slices.Equal(got, []string{"a-2.pdf", "a.pdf", "b-booklet.pdf", "e.pdf", "f.pdf"}) {
-		t.Errorf("printed %v", got)
+	t.Chdir(t.TempDir())
+	if got := planned(t, root); !slices.Equal(got, []string{"a-2.pdf", "a.pdf", "b.pdf", "e.pdf", "f.pdf"}) {
+		t.Errorf("planned %v", got)
 	}
 }
 
 func TestDryRunAndNothingToPrint(t *testing.T) {
 	root, prints := makeVault(t)
 	out, err := paperlink(t, "--dry-run", root)
-	if err != nil || !strings.Contains(out, "booklet") || !strings.Contains(out, filepath.Join(prints, "b-booklet.pdf")) {
+	if err != nil || !strings.Contains(out, "booklet") || !strings.Contains(out, filepath.Join(prints, "b.pdf")) {
 		t.Error(err, out)
 	}
 	if _, err := os.Stat(prints); err == nil {
 		t.Error("a dry run wrote files")
 	}
 	empty := t.TempDir()
+	write(t, filepath.Join(empty, vault.ConfigFile), "output: "+prints+"\n")
 	out, err = paperlink(t, empty)
 	if err != nil || !strings.Contains(out, "No note to print") {
 		t.Error(err, out)
@@ -240,10 +253,10 @@ func TestSettingsReachThePDF(t *testing.T) {
 	needFont(t)
 	root, prints := makeVault(t)
 	write(t, filepath.Join(root, vault.ConfigFile), "output: "+prints+"\npaper: a4\nfontsize: 12\n")
-	if out, err := paperlink(t, root, "Documents"); err != nil {
+	if out, err := paperlink(t, root, "Archive"); err != nil {
 		t.Fatal(err, out)
 	}
-	data, err := os.ReadFile(filepath.Join(prints, "a.pdf"))
+	data, err := os.ReadFile(filepath.Join(prints, "f.pdf"))
 	if err != nil || !strings.Contains(string(data), "595.27") && !strings.Contains(string(data), "595.28") {
 		t.Errorf("not an A4 PDF: %v", err)
 	}

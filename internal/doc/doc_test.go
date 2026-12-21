@@ -11,10 +11,10 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
+	"github.com/Fiorina161/paperlink/internal/typeset"
 	"github.com/Fiorina161/paperlink/internal/vault"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
@@ -198,88 +198,45 @@ title: Mechanic visit, brake replacement — écrou
 date: 2026-12-10
 from: Garage Dupuis
 print: page
-files:
-  - 01_invoice.pdf
-  - 02_locked.pdf
-  - 03_photo.jpg
-  - 04_fax.tiff
-  - 05_notes.txt
-  - 06_brakes.mov
-  - 07_broken.pdf
-  - 08_letter.docx
-  - 09_truncated.jpg
-  - gone.pdf
-  - ../escape.txt
----
-# Repair report
-
-The **front brakes** were *replaced*; see [[Brakes|the garage page]] and [the site](https://example.com).
-%% a comment, not printed %%
-The ==price== was agreed in advance. 𝗕𝗼𝗹𝗱 letters from a social network.
-
-> [!warning] Heads up
-> Kept for the warranty.
-
-- [x] pads
-- [ ] discs
-  1. left
-  2. right
-
-![[receipt.png]]
-
-Embedded: ![[signed.pdf]] and a note ![[Other note]].
-
-` + "```" + `
-qty  part      price
-  2  disc     80.00
-┌──┐ box drawing
-` + "```" + `
-
-| Part | Price |
-|------|-------|
-| Pads | 45,00 € |
-| A very long description that has to wrap inside its cell of the table | 1 |
-
+files: *
 ---
 `
 
 func richFiles(t *testing.T) map[string][]byte {
-	var receipt bytes.Buffer
-	if err := pngEncode(&receipt, scan(400, 300)); err != nil {
-		t.Fatal(err)
-	}
 	var locked bytes.Buffer
 	if err := api.Encrypt(context.Background(), bytes.NewReader(samplePDF()), &locked, model.NewAESConfiguration("", "owner", 256)); err != nil {
 		t.Fatal(err)
 	}
 	return map[string][]byte{
-		"01_invoice.pdf":          samplePDF(),
-		"02_locked.pdf":           locked.Bytes(),
-		"03_photo.jpg":            sidewaysJPEG(t),
-		"04_fax.tiff":             twoPageTIFF(),
-		"05_notes.txt":            []byte("caf\xe9 (Windows-1252)\n\tindented\n" + strings.Repeat("long line ", 40) + "\fsecond page\n"),
-		"06_brakes.mov":           []byte("movie"),
-		"07_broken.pdf":           []byte("this is not a PDF"),
-		"08_letter.docx":          []byte("needs LibreOffice"),
-		"09_truncated.jpg":        sidewaysJPEG(t)[:200],
-		"Attachments/receipt.png": receipt.Bytes(),
-		"Docs/signed.pdf":         samplePDF(),
+		"01_invoice.pdf":   samplePDF(),
+		"02_locked.pdf":    locked.Bytes(),
+		"03_photo.jpg":     sidewaysJPEG(t),
+		"04_fax.tiff":      twoPageTIFF(),
+		"05_notes.txt":     []byte("caf\xe9 (Windows-1252)\n\tindented\n" + strings.Repeat("long line ", 40) + "\fsecond page\n"),
+		"06_brakes.mov":    []byte("movie"),
+		"07_broken.pdf":    []byte("this is not a PDF"),
+		"08_letter.docx":   []byte("needs LibreOffice"),
+		"09_truncated.jpg": sidewaysJPEG(t)[:200],
+		".hidden.pdf":      samplePDF(),
+		"Sub/inside.pdf":   samplePDF(), // a folder is not a file of the note
 	}
 }
 
-func TestBuildPage(t *testing.T) {
+func needTypeset(t *testing.T) {
+	t.Helper()
+	if err := typeset.Available(); err != nil {
+		t.Skip(err)
+	}
+}
+
+// files: * takes every file of the folder of the note, and no text means no page for it.
+func TestBuildAllFiles(t *testing.T) {
 	var warnings []string
 	o := testOptions(t, &warnings)
 	t.Setenv("PAPERLINK_SOFFICE", "none")
-	dir := t.TempDir()
-	o.Res = vault.NewResolver(dir) // ![[receipt.png]] and ![[signed.pdf]] are found by name
-	n := writeNote(t, filepath.Join(dir, "Documents"), "Brakes.md", richNote, richFiles(t))
-	// the files live in Documents/, the pictures elsewhere in the vault
-	if err := os.Rename(filepath.Join(dir, "Documents", "Attachments"), filepath.Join(dir, "Attachments")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(filepath.Join(dir, "Documents", "Docs"), filepath.Join(dir, "Docs")); err != nil {
-		t.Fatal(err)
+	n := writeNote(t, t.TempDir(), "Brakes.md", richNote, richFiles(t))
+	if !n.All || n.Files != nil {
+		t.Fatalf("%+v", n)
 	}
 
 	data, pages, err := Build(n, vault.Page, o)
@@ -287,18 +244,23 @@ func TestBuildPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	keep(t, "page.pdf", data)
-	// cover 1, text 1, pdf 2, locked 2, jpg 1, tiff 2, txt 2, signed 2 = 13, padded to 14
-	check(t, data, Letter, 14)
-	if pages != 14 {
+	// cover 1, invoice 2, locked 2, jpg 1, tiff 2, txt 2 = 10
+	check(t, data, Letter, 10)
+	if pages != 10 {
 		t.Errorf("Build says %d pages", pages)
 	}
 	all := strings.Join(warnings, "\n")
-	for _, name := range []string{"06_brakes.mov", "07_broken.pdf", "08_letter.docx", "09_truncated.jpg", "gone.pdf", "../escape.txt", "Other note"} {
+	for _, name := range []string{"06_brakes.mov", "07_broken.pdf", "08_letter.docx", "09_truncated.jpg"} {
 		if !strings.Contains(all, name) {
 			t.Errorf("no warning for %s in\n%s", name, all)
 		}
 	}
-	if len(warnings) != 7 {
+	for _, name := range []string{"hidden", "inside", "Brakes.md"} {
+		if strings.Contains(all, name) {
+			t.Errorf("%s was taken as a file of the note:\n%s", name, all)
+		}
+	}
+	if len(warnings) != 4 {
 		t.Errorf("warnings:\n%s", all)
 	}
 
@@ -308,13 +270,78 @@ func TestBuildPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	keep(t, "bw-a4.pdf", data)
-	check(t, data, A4, 14)
+	check(t, data, A4, 10)
+}
+
+func TestListedFiles(t *testing.T) {
+	var warnings []string
+	o := testOptions(t, &warnings)
+	n := writeNote(t, t.TempDir(), "Mix.md", "---\nfiles: [b.pdf, a.pdf, gone.pdf, ../escape.txt, b.pdf]\n---\n",
+		map[string][]byte{"a.pdf": samplePDF(), "b.pdf": samplePDF(), "c.pdf": samplePDF()})
+	data, _, err := Build(n, vault.Page, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, data, Letter, 6) // cover, b (2), a (2), padded
+	all := strings.Join(warnings, "\n")
+	if len(warnings) != 2 || !strings.Contains(all, "gone.pdf") || !strings.Contains(all, "../escape.txt") {
+		t.Errorf("warnings:\n%s", all)
+	}
+}
+
+const richText = `# Repair report
+
+The **front brakes** were *replaced*; see [[Brakes|the garage page]] and [the site](https://example.com).
+%% a comment, not printed %%
+The ==price== was agreed in advance. 𝗕𝗼𝗹𝗱 letters from a social network. Straße, œuvre, “quotes”.
+
+> [!warning] Heads up
+> Kept for the warranty.
+
+- [x] pads
+- [ ] discs
+
+![[receipt.png]]
+
+` + "```" + `
+qty  part      price
+┌──┐ box drawing
+` + "```" + `
+
+| Part | Price |
+|------|-------|
+| Pads | 45,00 € |
+`
+
+func TestBuildNoteText(t *testing.T) {
+	needTypeset(t)
+	var warnings []string
+	o := testOptions(t, &warnings)
+	dir := t.TempDir()
+	o.Res = vault.NewResolver(dir)
+	var receipt bytes.Buffer
+	if err := pngEncode(&receipt, scan(400, 300)); err != nil {
+		t.Fatal(err)
+	}
+	// the picture lives elsewhere in the vault and is found by name
+	n := writeNote(t, filepath.Join(dir, "Documents"), "Brakes.md", "---\nprint: page\nfiles: [a.pdf]\n---\n"+richText,
+		map[string][]byte{"a.pdf": samplePDF(), "../Attachments/receipt.png": receipt.Bytes()})
+	data, _, err := Build(n, vault.Page, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep(t, "text.pdf", data)
+	check(t, data, Letter, 4) // cover, text, a.pdf (2)
+	if len(warnings) != 0 {
+		t.Error(warnings)
+	}
 }
 
 func TestBuildBooklet(t *testing.T) {
+	needTypeset(t)
 	var warnings []string
 	o := testOptions(t, &warnings)
-	n := writeNote(t, t.TempDir(), "Guide.md", "---\nprint: booklet\n---\n# Guide\n\n"+strings.Repeat("Some text in the booklet. ", 400)+"\n\n![[page.pdf]]\n",
+	n := writeNote(t, t.TempDir(), "Guide.md", "---\nprint: booklet\nfiles: [page.pdf]\n---\n# Guide\n\n"+strings.Repeat("Some text in the booklet. ", 400)+"\n",
 		map[string][]byte{"page.pdf": samplePDF()})
 	data, pages, err := Build(n, vault.Booklet, o)
 	if err != nil {
@@ -331,6 +358,7 @@ func TestBuildBooklet(t *testing.T) {
 }
 
 func TestNoteWithoutProperties(t *testing.T) {
+	needTypeset(t)
 	var warnings []string
 	o := testOptions(t, &warnings)
 	n := writeNote(t, t.TempDir(), "Plain note.md", "Just some text.\n", nil)
@@ -405,46 +433,6 @@ func TestMacFonts(t *testing.T) {
 func TestFontFallsThrough(t *testing.T) {
 	if _, err := findFont([]string{t.TempDir()}); err == nil {
 		t.Error("expected an error without fonts")
-	}
-}
-
-func TestObsidianSyntax(t *testing.T) {
-	var warnings []string
-	warnf := func(f string, a ...any) { warnings = append(warnings, fmt.Sprintf(f, a...)) }
-	in := strings.Join([]string{
-		"A [[Note]] and [[Note|an alias]] and [[Note#Heading]] and [[#Local]].",
-		"Hidden %%comment%% text, and a %%multi",
-		"line comment%% end.",
-		"==marked== and `==code== [[kept]]` stay.",
-		"![[pic.png|300]] ![[scan.pdf#page=2]] ![[Some note]]",
-		"> [!tip]- Folded title",
-		"> [!note]",
-		"> body",
-		"```",
-		"[[not a link]] %%not a comment%% ![[x.pdf]]",
-		"```",
-		"𝗯𝗼𝗹𝗱 and 𝘪𝘵𝘢𝘭𝘪𝘤 words",
-	}, "\n")
-	want := strings.Join([]string{
-		"A Note and an alias and Note and Local.",
-		"Hidden  text, and a ",
-		" end.",
-		"marked and `==code== [[kept]]` stay.",
-		"![](<pic.png>)  ",
-		"> **Folded title**  ",
-		"> **Note**  ",
-		"> body",
-		"```",
-		"[[not a link]] %%not a comment%% ![[x.pdf]]",
-		"```",
-		"**bold** and *italic* words",
-	}, "\n")
-	got, refs := obsidianSyntax(in, warnf)
-	if got != want {
-		t.Errorf("got:\n%s\nwant:\n%s", got, want)
-	}
-	if !slices.Equal(refs, []string{"scan.pdf"}) || len(warnings) != 1 || !strings.Contains(warnings[0], "Some note") {
-		t.Errorf("refs %v, warnings %v", refs, warnings)
 	}
 }
 
