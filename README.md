@@ -4,7 +4,7 @@ Prints the notes of an Obsidian vault that are marked for printing, as uniform,
 numbered PDFs.
 
 Every printout looks the same: a cover sheet, the text of the note, then the
-files it lists or embeds, each page stamped with the name of the note and its
+files it lists, each page stamped with the name of the note and its
 page number. Paper size and text size are set once for the vault.
 
 ## Use
@@ -14,7 +14,14 @@ Mark a note for printing with a property:
 ```yaml
 ---
 print: page        # or booklet; none, or no property, means not printed
-files: [invoice.pdf, photo.png]   # optional: files to print after the note
+
+# all of the following are optional
+files: [invoice.pdf, photo.png]     # files to print after the note, or  files: *
+title: Brake replacement            # heads the cover instead of the id or note name
+description: Garage visit, invoice  # subtitle on the cover
+id: "26-0042"                       # names the note in the page stamps
+date: 2026-12-10                    # else the date the file was created
+from: Garage Dupuis                 # sender, on the cover
 ---
 ```
 

@@ -25,7 +25,7 @@ Usage:
 
 Mark a note with the property  print: page  or  print: booklet  . Every marked
 note under the folder (the current folder by default) becomes a PDF, with a
-cover sheet, the text of the note and the files it lists or embeds. A note
+cover sheet, the text of the note and the files it lists. A note
 named as the folder is printed whatever its property says. A note whose PDF is
 already in the output folder, made from the same note, files, images, settings and
 version of paperlink, is skipped.
