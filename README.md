@@ -65,10 +65,12 @@ bw: false          # images in pure black and white instead of grays
 
 ## What is printed
 
-**The cover sheet** is always there, aligned right so that fasteners do not hide it:
-the name of the note (or its `id` property) large, the date, the title and the
-sender (the name and the title in Arial Black if installed), and the list of every file with its pages. A file
-that cannot be printed is listed as not included, with the reason.
+**The cover sheet** is always there, aligned right so that fasteners do not hide
+it. From top to bottom: the `title` property large (else the `id` property, else
+the name of the note); the `description` property as a subtitle; the date; the
+`id`, if a title took its place; the sender; and the list of every file with its
+pages. The title and the `id` are in Arial Black if it is installed. A file that
+cannot be printed is listed as not included, with the reason.
 
 **The note** is typeset by pandoc and XeLaTeX, as [mdbooklet](https://github.com/Fiorina161/mdbooklet)
 does: serif text, headings, lists, tables, quotes, syntax-highlighted code, images
@@ -77,8 +79,9 @@ does: serif text, headings, lists, tables, quotes, syntax-highlighted code, imag
 `%%comments%%` and `==highlights==` disappear, callouts become quotes with a bold
 title, and the "mathematical" bold and italic letters pasted from social networks
 become real emphasis. LaTeX commands are not interpreted. The properties used are
-`id` (printed instead of the note name, if present), `title` (else the first
-heading), `date` (else the date the file was created) and `from`. All are optional.
+`id` (identifies the note in the page stamps and on the cover), `title` (replaces
+it as the large line of the cover), `description` (the subtitle there), `date`
+(else the date the file was created) and `from`. All are optional.
 
 **Files** come after the note, which is the first document (a note without text of its
 own is left out, and only its files are printed): those listed in `files`, in order, or every file in

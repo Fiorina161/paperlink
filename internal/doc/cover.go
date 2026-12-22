@@ -1,6 +1,7 @@
 package doc
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -8,20 +9,25 @@ import (
 	"github.com/Fiorina161/paperlink/internal/vault"
 )
 
-// coverSheet lays out the first page: what identifies the note, its date, title
-// and sender, and the list of every file. Everything is aligned right, because
+// coverSheet lays out the first page: the title (else what identifies the
+// note), the subtitle, date and sender, and the list of every file. Everything is aligned right, because
 // fasteners hide the left of the sheet. Page numbers assume a cover of
 // coverPages pages.
 func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, lay Layout) ([]byte, error) {
 	s := newSheet(o.Font, lay)
 	right := lay.Side + s.width()
-	s.bigLine(n.Label(), right, 40)
+	title := cmp.Or(n.Title, n.Label())
+	s.bigLine(title, right, 40)
+	if n.Description != "" {
+		s.flowRight(strings.Join(strings.Fields(n.Description), " "), "", 14)
+		s.gap(3)
+	}
 	if date := n.DateString(); date != "" {
 		s.flowRight(date, "", 18)
 	}
 	s.gap(4)
-	if n.Title != "" && n.Title != n.Label() {
-		s.flowRight(n.Title, "A", 13)
+	if n.ID != "" && n.ID != title { // a title of its own must not hide the ID
+		s.flowRight(n.ID, "A", 13)
 	}
 	if n.From != "" {
 		s.flowRight("From: "+n.From, "", 11)
@@ -116,7 +122,11 @@ func (s *sheet) bigLine(text string, right, size float64) {
 	}
 	s.pdf.SetFont(family, style, size)
 	if s.pdf.GetStringWidth(text) > s.width() {
-		s.flowRight(text, "B", size)
+		wrapped := "B"
+		if s.black() {
+			wrapped = "A"
+		}
+		s.flowRight(text, wrapped, size)
 		return
 	}
 	s.pdf.Text(right-s.pdf.GetStringWidth(text), s.y+size*ptToMM, text)

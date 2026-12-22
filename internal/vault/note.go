@@ -31,18 +31,19 @@ func (f Format) String() string { return [...]string{"none", "page", "booklet"}[
 
 // Note is a Markdown note. Every property is optional.
 type Note struct {
-	Path   string // absolute path of the .md file
-	Dir    string
-	Name   string // file name without ".md"
-	ID     string // the id property, or ""
-	Title  string // the title property, else the first heading, else Name
-	From   string
-	Date   time.Time // the date property, else the creation date of the file
-	Print  Format
-	Files  []string // the files property: attachments in the note's folder, in page order
-	All    bool     // files: * , every file of the note's folder
-	Body   string   // the text after the properties
-	Digest string   // SHA-256 of the whole file, in hex
+	Path        string // absolute path of the .md file
+	Dir         string
+	Name        string // file name without ".md"
+	ID          string // the id property, or ""
+	Title       string // the title property: replaces the label on the cover
+	Description string // the description property: the subtitle on the cover
+	From        string
+	Date        time.Time // the date property, else the creation date of the file
+	Print       Format
+	Files       []string // the files property: attachments in the note's folder, in page order
+	All         bool     // files: * , every file of the note's folder
+	Body        string   // the text after the properties
+	Digest      string   // SHA-256 of the whole file, in hex
 
 	Warnings []string // problems found while reading
 }
@@ -131,11 +132,7 @@ func ParseNote(path string, data []byte) Note {
 		n.Warnings = append(n.Warnings, fmt.Sprintf("print: %q is not page, booklet or none", v))
 	}
 
-	if n.Title = text("title"); n.Title == "" {
-		if n.Title = firstHeading(body); n.Title == "" {
-			n.Title = n.Name
-		}
-	}
+	n.Title, n.Description = text("title"), text("description")
 	if d := text("date"); len(d) >= len(DateLayout) {
 		if t, err := time.ParseInLocation(DateLayout, d[:len(DateLayout)], time.Local); err == nil {
 			n.Date = t
@@ -164,26 +161,4 @@ func splitFrontMatter(text string) (front, body string) {
 		}
 	}
 	return "", text // never closed: Obsidian shows it as text too
-}
-
-var reFenceLine = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
-
-// firstHeading returns the text of the first level-one heading outside code.
-func firstHeading(body string) string {
-	fence := ""
-	for _, line := range strings.Split(body, "\n") {
-		if m := reFenceLine.FindStringSubmatch(line); m != nil {
-			switch {
-			case fence == "":
-				fence = m[1]
-			case strings.HasPrefix(m[1], fence):
-				fence = ""
-			}
-			continue
-		}
-		if fence == "" && strings.HasPrefix(line, "# ") {
-			return strings.TrimSpace(strings.TrimRight(strings.TrimSpace(line[2:]), "#"))
-		}
-	}
-	return ""
 }
