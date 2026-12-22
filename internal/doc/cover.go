@@ -18,13 +18,13 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 	s := newSheet(o.Font, lay)
 	right := lay.Side + s.width()
 	title := cmp.Or(n.Title, n.Label())
-	s.bigLine(title, 40)
+	s.titleLine(title, 18)
 	if n.Description != "" {
 		s.flowCover(strings.Join(strings.Fields(n.Description), " "), "", 14)
 		s.gap(3)
 	}
 	if date := n.DateString(); date != "" {
-		s.flowCover(date, "", 18)
+		s.flowCover(date, "", 14)
 	}
 	s.gap(4)
 	if n.ID != "" && n.ID != title { // a title of its own must not hide the ID
@@ -116,30 +116,11 @@ func (s *sheet) flowCover(text, style string, size float64) {
 	}
 }
 
-// bigLine draws the label, the largest thing on the cover, in Arial Black where
-// it is installed. It shrinks to fit the line and wraps only as a last resort.
-func (s *sheet) bigLine(text string, size float64) {
-	text = s.font.Clean(text)
-	family, style := fontID, "B"
+// titleLine writes the title of the cover, in Arial Black where it is installed.
+func (s *sheet) titleLine(text string, size float64) {
+	style := "B"
 	if s.black() {
-		family, style = numberID, ""
+		style = "A"
 	}
-	const smallest = 18.0
-	for ; size > smallest; size -= 2 {
-		s.pdf.SetFont(family, style, size)
-		if s.pdf.GetStringWidth(text) <= s.width() {
-			break
-		}
-	}
-	s.pdf.SetFont(family, style, size)
-	if s.pdf.GetStringWidth(text) > s.width() {
-		wrapped := "B"
-		if s.black() {
-			wrapped = "A"
-		}
-		s.flowCover(text, wrapped, size)
-		return
-	}
-	s.pdf.Text(s.start(s.lay.Side, s.width(), s.pdf.GetStringWidth(text)), s.y+size*ptToMM, text)
-	s.y += size * ptToMM * leading
+	s.flowCover(text, style, size)
 }
