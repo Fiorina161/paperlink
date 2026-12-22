@@ -89,7 +89,8 @@ name order; folders are not entered). Names are relative to the note's folder.
 | --- | --- |
 | PDF | Pages kept, shrunk to fit inside the margins |
 | JPEG, PNG, GIF, WebP, TIFF | One page per image (per page for TIFF), grayscale, contrast normalized |
-| Plain text, Markdown | Typeset |
+| Plain text | Typeset in monospace |
+| Markdown | Typeset like a note, under its file name (without `.md`) as a title, in Arial Black if installed |
 | Word, Excel, ODF | Converted through LibreOffice |
 | Anything else (HEIC, `.eml`, HTML, video, audio, ...) | Not converted; listed on the cover |
 

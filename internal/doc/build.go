@@ -50,7 +50,7 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 	var attachments []attachment
 	// The note is the first document, unless it has no text of its own.
 	if strings.TrimSpace(n.Body) != "" {
-		pdf, err := typesetNote(n.Body, n.Dir, o, lay)
+		pdf, err := typesetNote(n.Body, "", n.Dir, o, lay)
 		if err != nil {
 			return nil, 0, fmt.Errorf("the text of the note: %w", err)
 		}
@@ -181,7 +181,7 @@ func convert(path string, o Options, lay Layout) (p *part, err error) {
 		data, err = textPages(data, o.Font, lay)
 	case Markdown:
 		note := vault.ParseNote(path, data)
-		data, err = typesetNote(note.Body, note.Dir, o, lay)
+		data, err = typesetNote(note.Body, note.Name, note.Dir, o, lay)
 	}
 	if err != nil {
 		return nil, err
@@ -189,10 +189,11 @@ func convert(path string, o Options, lay Layout) (p *part, err error) {
 	return readPart(data, false)
 }
 
-// typesetNote sets Markdown on pages of the layout with pandoc and XeLaTeX.
-func typesetNote(text, dir string, o Options, lay Layout) ([]byte, error) {
+// typesetNote sets Markdown on pages of the layout with pandoc and XeLaTeX,
+// under a title if there is one.
+func typesetNote(text, title, dir string, o Options, lay Layout) ([]byte, error) {
 	return typeset.Render(typeset.Options{
-		Text: text, Dir: dir, Res: o.Res, Work: o.Work,
+		Text: text, Title: title, Dir: dir, Res: o.Res, Work: o.Work,
 		PaperW: lay.Paper.W, PaperH: lay.Paper.H, Side: lay.Side, Top: lay.Top, Bottom: lay.Bottom,
 		FontSize: int(lay.FontSize + 0.5), Warnf: o.Warnf,
 	})

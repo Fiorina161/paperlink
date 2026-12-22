@@ -36,6 +36,7 @@ const header = `
 // in millimetres.
 type Options struct {
 	Text     string // the Markdown, without its properties
+	Title    string // a heading to put before it, like a first-level one, in Arial Black if installed
 	Dir      string // folder of the source, where its images are looked for
 	Res      *vault.Resolver
 	Work     string // folder for scratch files
@@ -98,6 +99,13 @@ func Render(o Options) ([]byte, error) {
 			extra += `\newfontfamily\fallbackmono{` + fb + `}[Scale=` + monoScale(fb) + "]\n"
 		}
 	}
+	if o.Title != "" {
+		black := have == nil || have["arial black"]
+		if black {
+			extra += `\newfontfamily\blackfont{Arial Black}` + "\n"
+		}
+		src = titleBlock(o.Title, black) + src
+	}
 	if err := os.WriteFile(hdr, []byte(extra), 0o644); err != nil {
 		return nil, err
 	}
@@ -139,3 +147,18 @@ func tail(s string, n int) string {
 	}
 	return s
 }
+
+// titleBlock is raw LaTeX for a heading set like the first-level ones, in the
+// Arial Black face when black is true. The title is taken literally.
+func titleBlock(title string, black bool) string {
+	title = latexEscape(strings.Join(strings.Fields(title), " "))
+	if black {
+		title = `{\blackfont\mdseries ` + title + `}`
+	}
+	return "```{=latex}\n\\section*{" + title + "}\n```\n\n"
+}
+
+var latexSpecials = strings.NewReplacer(`\`, `\textbackslash{}`, `&`, `\&`, `%`, `\%`, `$`, `\$`, `#`, `\#`,
+	`_`, `\_`, `{`, `\{`, `}`, `\}`, `~`, `\textasciitilde{}`, `^`, `\textasciicircum{}`)
+
+func latexEscape(s string) string { return latexSpecials.Replace(s) }
