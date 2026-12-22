@@ -10,27 +10,28 @@ import (
 )
 
 // coverSheet lays out the first page: the title (else what identifies the
-// note), the subtitle, date and sender, and the list of every file. Everything is aligned right, because
-// fasteners hide the left of the sheet. Page numbers assume a cover of
+// note), the subtitle, date and sender, and the list of every file. On full pages
+// everything is aligned right, because fasteners hide the left of the sheet; on a
+// booklet it is centred. Page numbers assume a cover of
 // coverPages pages.
 func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, lay Layout) ([]byte, error) {
 	s := newSheet(o.Font, lay)
 	right := lay.Side + s.width()
 	title := cmp.Or(n.Title, n.Label())
-	s.bigLine(title, right, 40)
+	s.bigLine(title, 40)
 	if n.Description != "" {
-		s.flowRight(strings.Join(strings.Fields(n.Description), " "), "", 14)
+		s.flowCover(strings.Join(strings.Fields(n.Description), " "), "", 14)
 		s.gap(3)
 	}
 	if date := n.DateString(); date != "" {
-		s.flowRight(date, "", 18)
+		s.flowCover(date, "", 18)
 	}
 	s.gap(4)
 	if n.ID != "" && n.ID != title { // a title of its own must not hide the ID
-		s.flowRight(n.ID, "A", 13)
+		s.flowCover(n.ID, "A", 13)
 	}
 	if n.From != "" {
-		s.flowRight("From: "+n.From, "", 11)
+		s.flowCover("From: "+n.From, "", 11)
 	}
 	s.gap(8)
 
@@ -43,8 +44,8 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 		s.y += 1.5
 	}
 	header := func() {
-		s.lineRight(lay.Side+nameWidth, s.y, []run{{"File", "B"}}, size)
-		s.lineRight(right, s.y, []run{{"Pages", "B"}}, size)
+		s.aligned(lay.Side, nameWidth, s.y, []run{{"File", "B"}}, size)
+		s.aligned(right-statusWidth, statusWidth, s.y, []run{{"Pages", "B"}}, size)
 		s.y += h
 		line()
 	}
@@ -71,10 +72,10 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 		}
 		for i := range rows {
 			if i < len(names) {
-				s.lineRight(lay.Side+nameWidth, s.y, names[i], size)
+				s.aligned(lay.Side, nameWidth, s.y, names[i], size)
 			}
 			if i < len(states) {
-				s.lineRight(right, s.y, states[i], size)
+				s.aligned(right-statusWidth, statusWidth, s.y, states[i], size)
 			}
 			s.y += h
 		}
@@ -83,31 +84,41 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 	return s.bytes()
 }
 
-// lineRight draws one wrapped line so that it ends at right.
-func (s *sheet) lineRight(right, y float64, line []run, size float64) {
+// start is where something textWidth wide begins in the column of the cover that
+// starts at left: centred in it, or ending at its right edge.
+func (s *sheet) start(left, width, textWidth float64) float64 {
+	if s.lay.Centered {
+		return left + (width-textWidth)/2
+	}
+	return left + width - textWidth
+}
+
+// aligned draws one wrapped line in a column of the cover.
+func (s *sheet) aligned(left, width, y float64, line []run, size float64) {
 	line = slices.Clone(line)
 	if n := len(line); n > 0 { // a space left by wrapping would shift the line
 		line[n-1].text = strings.TrimRight(line[n-1].text, " ")
 	}
+	total := 0.0
 	for _, r := range line {
-		right -= s.stringWidth(r.text, r.style, size)
+		total += s.stringWidth(r.text, r.style, size)
 	}
-	s.line(right, y, line, size)
+	s.line(s.start(left, width, total), y, line, size)
 }
 
-// flowRight writes wrapped text aligned right, across pages.
-func (s *sheet) flowRight(text, style string, size float64) {
+// flowCover writes wrapped text across the width of the cover, and across pages.
+func (s *sheet) flowCover(text, style string, size float64) {
 	h := size * ptToMM * leading
 	for _, line := range s.wrap([]run{{text, style}}, s.width(), size) {
 		s.need(h)
-		s.lineRight(s.lay.Side+s.width(), s.y, line, size)
+		s.aligned(s.lay.Side, s.width(), s.y, line, size)
 		s.y += h
 	}
 }
 
 // bigLine draws the label, the largest thing on the cover, in Arial Black where
 // it is installed. It shrinks to fit the line and wraps only as a last resort.
-func (s *sheet) bigLine(text string, right, size float64) {
+func (s *sheet) bigLine(text string, size float64) {
 	text = s.font.Clean(text)
 	family, style := fontID, "B"
 	if s.black() {
@@ -126,9 +137,9 @@ func (s *sheet) bigLine(text string, right, size float64) {
 		if s.black() {
 			wrapped = "A"
 		}
-		s.flowRight(text, wrapped, size)
+		s.flowCover(text, wrapped, size)
 		return
 	}
-	s.pdf.Text(right-s.pdf.GetStringWidth(text), s.y+size*ptToMM, text)
+	s.pdf.Text(s.start(s.lay.Side, s.width(), s.pdf.GetStringWidth(text)), s.y+size*ptToMM, text)
 	s.y += size * ptToMM * leading
 }

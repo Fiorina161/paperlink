@@ -72,8 +72,8 @@ bw: false          # images in pure black and white instead of grays
 
 ## What is printed
 
-**The cover sheet** is always there, aligned right so that fasteners do not hide
-it. From top to bottom: the `title` property large (else the `id` property, else
+**The cover sheet** is always there. On full pages it is aligned right, so that
+fasteners do not hide it; on a booklet it is centred. From top to bottom: the `title` property large (else the `id` property, else
 the name of the note); the `description` property as a subtitle; the date; the
 `id`, if a title took its place; the sender; and the list of every file with its
 pages. The title and the `id` are in Arial Black if it is installed. A file that

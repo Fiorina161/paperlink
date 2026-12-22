@@ -531,3 +531,14 @@ func TestNoteWithoutText(t *testing.T) {
 		t.Error(warnings)
 	}
 }
+
+func TestCoverAlignment(t *testing.T) {
+	page := &sheet{lay: PageLayout(Letter, 10)}
+	booklet := &sheet{lay: BookletLayout(Letter, 10)}
+	if got := page.start(10, 100, 40); got != 70 {
+		t.Errorf("a full page is aligned right, got %v", got)
+	}
+	if got := booklet.start(10, 100, 40); got != 40 {
+		t.Errorf("a booklet is centred, got %v", got)
+	}
+}
