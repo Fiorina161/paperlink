@@ -107,11 +107,11 @@ func TestRender(t *testing.T) {
 
 func TestTitleBlock(t *testing.T) {
 	got := titleBlock("R&D_notes  50% #1 {a}", true)
-	want := "```{=latex}\n\\section*{{\\blackfont\\mdseries R\\&D\\_notes 50\\% \\#1 \\{a\\}}}\n```\n\n"
+	want := "```{=latex}\n\\begingroup\\renewcommand*{\\raggedsection}{\\centering}\\section*{{\\blackfont\\mdseries R\\&D\\_notes 50\\% \\#1 \\{a\\}}}\\endgroup\n```\n\n"
 	if got != want {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
-	if got := titleBlock("Plain", false); got != "```{=latex}\n\\section*{Plain}\n```\n\n" {
+	if got := titleBlock("Plain", false); got != "```{=latex}\n\\begingroup\\renewcommand*{\\raggedsection}{\\centering}\\section*{Plain}\\endgroup\n```\n\n" {
 		t.Errorf("without Arial Black: %q", got)
 	}
 }

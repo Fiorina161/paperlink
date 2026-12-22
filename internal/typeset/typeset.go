@@ -148,14 +148,14 @@ func tail(s string, n int) string {
 	return s
 }
 
-// titleBlock is raw LaTeX for a heading set like the first-level ones, in the
+// titleBlock is raw LaTeX for a centred heading set like the first-level ones, in the
 // Arial Black face when black is true. The title is taken literally.
 func titleBlock(title string, black bool) string {
 	title = latexEscape(strings.Join(strings.Fields(title), " "))
 	if black {
 		title = `{\blackfont\mdseries ` + title + `}`
 	}
-	return "```{=latex}\n\\section*{" + title + "}\n```\n\n"
+	return "```{=latex}\n\\begingroup\\renewcommand*{\\raggedsection}{\\centering}\\section*{" + title + "}\\endgroup\n```\n\n"
 }
 
 var latexSpecials = strings.NewReplacer(`\`, `\textbackslash{}`, `&`, `\&`, `%`, `\%`, `$`, `\$`, `#`, `\#`,
