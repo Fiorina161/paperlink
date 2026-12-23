@@ -31,14 +31,14 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 		s.gap(3)
 	}
 	if date := n.DateString(); date != "" {
-		s.flowCover(date, "B", propertySize)
+		s.flowCover(date, "", propertySize)
 	}
 	s.gap(4)
 	if n.ID != "" && n.ID != title { // a title of its own must not hide the ID
-		s.flowCover(n.ID, "B", propertySize)
+		s.flowCover(n.ID, "", propertySize)
 	}
 	if n.From != "" {
-		s.flowCover("From: "+n.From, "B", propertySize)
+		s.flowCover("From: "+n.From, "", propertySize)
 	}
 	s.gap(8)
 
