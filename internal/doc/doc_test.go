@@ -412,15 +412,12 @@ func TestLibreOffice(t *testing.T) {
 }
 
 func TestMacFonts(t *testing.T) {
-	if _, err := os.Stat("/System/Library/Fonts/HelveticaNeue.ttc"); err != nil {
-		t.Skip("no Helvetica Neue")
+	if _, err := os.Stat("/System/Library/Fonts/Supplemental/Times New Roman.ttf"); err != nil {
+		t.Skip("no Times New Roman")
 	}
 	font, err := FindFont()
-	if err != nil || font.Family != "Helvetica Neue" {
+	if err != nil || font.Family != "Times New Roman" {
 		t.Fatal(font, err)
-	}
-	if _, err := os.Stat("/System/Library/Fonts/Supplemental/Arial Black.ttf"); err == nil && font.number == nil {
-		t.Error("Arial Black is installed but not used for the label")
 	}
 	if font.mono == nil {
 		t.Error("no monospace font found")

@@ -22,7 +22,6 @@ type sheet struct {
 	lay      Layout
 	y        float64
 	monoOn   bool
-	numberOn bool
 	pictures int
 }
 
@@ -70,10 +69,6 @@ func (s *sheet) mono() bool {
 
 func (s *sheet) setFont(style string, size float64) {
 	switch {
-	case style == "A" && s.black():
-		s.pdf.SetFont(numberID, "", size)
-	case style == "A":
-		s.pdf.SetFont(fontID, "", size)
 	case style == "M" && s.mono():
 		s.pdf.SetFont(monoID, "", size)
 	case style == "M":
@@ -83,22 +78,7 @@ func (s *sheet) setFont(style string, size float64) {
 	}
 }
 
-// black registers Arial Black, style "A", and reports whether it is installed.
-func (s *sheet) black() bool {
-	if s.font.number == nil {
-		return false
-	}
-	if !s.numberOn {
-		s.pdf.AddUTF8FontFromBytes(numberID, "", slices.Clone(s.font.number.data))
-		s.numberOn = true
-	}
-	return true
-}
-
 func (s *sheet) clean(text, style string) string {
-	if style == "A" && s.black() {
-		return s.font.clean(text, s.font.number.glyphs)
-	}
 	if style == "M" && s.mono() {
 		return s.font.clean(text, s.font.mono.glyphs)
 	}

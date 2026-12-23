@@ -76,7 +76,7 @@ bw: false          # images in pure black and white instead of grays
 fasteners do not hide it; on a booklet it is centred. From top to bottom: the `title` property large (else the `id` property, else
 the name of the note); the `description` property as a subtitle; the date; the
 `id`, if a title took its place; the sender; and the list of every file with its
-pages. The title and the `id` are in Arial Black if it is installed. A file that
+pages. The title is 16 pt and the other properties 12 pt, all bold. A file that
 cannot be printed is listed as not included, with the reason.
 
 **The note** is typeset by pandoc and XeLaTeX, as [mdbooklet](https://github.com/Fiorina161/mdbooklet)
@@ -100,7 +100,7 @@ name order; folders are not entered). Names are relative to the note's folder.
 | PDF | Pages kept, shrunk to fit inside the margins |
 | JPEG, PNG, GIF, WebP, TIFF | One page per image (per page for TIFF), grayscale, contrast normalized |
 | Plain text | Typeset in monospace |
-| Markdown | Typeset like a note, under its file name (without `.md`) as a centred title, in Arial Black if installed |
+| Markdown | Typeset like a note, under its file name (without `.md`) as a centred title |
 | Word, Excel, ODF | Converted through LibreOffice |
 | Anything else (HEIC, `.eml`, HTML, video, audio, ...) | Not converted; listed on the cover |
 
@@ -157,10 +157,11 @@ Actions tests every push on Linux, Windows and macOS; pushing a tag such as
 Notes without text, only a list of files, need none of the above but LibreOffice for
 office files. Without pandoc and XeLaTeX, a note with text is reported as failed.
 
-Fonts: the text of a note uses the first installed of Times New Roman, Libertinus
-Serif, Charter, ... and code the first of IBM Plex Mono, Menlo, Inconsolata,
-Consolas, ...; the cover and stamps use Helvetica Neue, Helvetica, Arial, Liberation
-Sans or DejaVu Sans. paperlink prints which sans font it chose.
+Fonts: everything is set in a serif. The text of a note uses the first installed
+of Times New Roman, Libertinus Serif, Charter, ...; the cover and stamps use Times
+New Roman, Liberation Serif or DejaVu Serif. Code and plain text files are in a
+monospace: the first installed of IBM Plex Mono, Menlo, Inconsolata, Consolas, ...
+paperlink prints which serif it chose for the cover.
 
 Installing the requirements:
 

@@ -9,6 +9,13 @@ import (
 	"github.com/Fiorina161/paperlink/internal/vault"
 )
 
+// Sizes on the cover, in points: the title, and what the other properties say.
+// The list of files is at the size of the text.
+const (
+	titleSize    = 16.0
+	propertySize = 12.0
+)
+
 // coverSheet lays out the first page: the title (else what identifies the
 // note), the subtitle, date and sender, and the list of every file. On full pages
 // everything is aligned right, because fasteners hide the left of the sheet; on a
@@ -18,20 +25,20 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 	s := newSheet(o.Font, lay)
 	right := lay.Side + s.width()
 	title := cmp.Or(n.Title, n.Label())
-	s.titleLine(title, 18)
+	s.flowCover(title, "B", titleSize)
 	if n.Description != "" {
-		s.flowCover(strings.Join(strings.Fields(n.Description), " "), "", 14)
+		s.flowCover(strings.Join(strings.Fields(n.Description), " "), "B", propertySize)
 		s.gap(3)
 	}
 	if date := n.DateString(); date != "" {
-		s.flowCover(date, "", 14)
+		s.flowCover(date, "B", propertySize)
 	}
 	s.gap(4)
 	if n.ID != "" && n.ID != title { // a title of its own must not hide the ID
-		s.flowCover(n.ID, "A", 13)
+		s.flowCover(n.ID, "B", propertySize)
 	}
 	if n.From != "" {
-		s.flowCover("From: "+n.From, "", 11)
+		s.flowCover("From: "+n.From, "B", propertySize)
 	}
 	s.gap(8)
 
@@ -114,13 +121,4 @@ func (s *sheet) flowCover(text, style string, size float64) {
 		s.aligned(s.lay.Side, s.width(), s.y, line, size)
 		s.y += h
 	}
-}
-
-// titleLine writes the title of the cover, in Arial Black where it is installed.
-func (s *sheet) titleLine(text string, size float64) {
-	style := "B"
-	if s.black() {
-		style = "A"
-	}
-	s.flowCover(text, style, size)
 }

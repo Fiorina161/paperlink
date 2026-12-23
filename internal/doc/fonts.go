@@ -21,22 +21,18 @@ import (
 )
 
 // Families in order of preference.
-var families = []string{"Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", "DejaVu Sans"}
-
-// The entry number on the cover is set in this family where it is installed.
-const numberFamily = "Arial Black"
+var families = []string{"Times New Roman", "Liberation Serif", "DejaVu Serif"}
 
 // Monospace families for code and plain text, in order of preference.
 var monoFamilies = []string{"Menlo", "Consolas", "Courier New", "Liberation Mono", "DejaVu Sans Mono"}
 
 var styles = []string{"", "B", "I", "BI"}
 
-// Font is the sans-serif embedded in every PDF.
+// Font is the serif embedded in every PDF, with a monospace for plain text.
 type Font struct {
 	Family string
 	Path   string // file of the regular face
 	faces  map[string][]byte
-	number *extraFace // numberFamily, or nil
 	mono   *extraFace // the first of monoFamilies installed, or nil
 	glyphs *sfnt.Font
 }
@@ -67,7 +63,7 @@ func fontDirs() []string {
 		filepath.Join(home, ".fonts"), filepath.Join(home, ".local", "share", "fonts")}
 }
 
-// FindFont picks the preferred sans-serif that can be embedded.
+// FindFont picks the preferred serif that can be embedded.
 func FindFont() (*Font, error) { return findFont(fontDirs()) }
 
 func findFont(dirs []string) (*Font, error) {
@@ -87,7 +83,6 @@ func findFont(dirs []string) (*Font, error) {
 	for _, family := range families {
 		f, err := loadFont(family, found[family])
 		if err == nil {
-			f.number = f.loadExtra(found[numberFamily], numberID)
 			for _, family := range monoFamilies {
 				if f.mono = f.loadExtra(found[family], monoID); f.mono != nil {
 					break
@@ -96,7 +91,7 @@ func findFont(dirs []string) (*Font, error) {
 			return f, nil
 		}
 	}
-	return nil, fmt.Errorf("no usable sans-serif font found (looked for %s in %s); install Liberation Sans or DejaVu Sans",
+	return nil, fmt.Errorf("no usable serif font found (looked for %s in %s); install Liberation Serif or DejaVu Serif",
 		strings.Join(families, ", "), strings.Join(dirs, ", "))
 }
 
@@ -347,12 +342,11 @@ func (f *Font) loadExtra(faces map[string]face, id string) (e *extraFace) {
 }
 
 func wantedFamily(family string) bool {
-	return family == numberFamily || slices.Contains(families, family) || slices.Contains(monoFamilies, family)
+	return slices.Contains(families, family) || slices.Contains(monoFamilies, family)
 }
 
 const (
-	numberID = "number"
-	monoID   = "mono"
+	monoID = "mono"
 )
 
 const fontID = "body"
