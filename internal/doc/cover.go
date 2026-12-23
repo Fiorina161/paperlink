@@ -9,12 +9,9 @@ import (
 	"github.com/Fiorina161/paperlink/internal/vault"
 )
 
-// Sizes on the cover, in points: the title, and what the other properties say.
-// The list of files is at the size of the text.
-const (
-	titleSize    = 16.0
-	propertySize = 12.0
-)
+// titleSize is the size of the title on the cover, in points. Everything else
+// there is at the size of the text.
+const titleSize = 16.0
 
 // coverSheet lays out the first page: the title (else what identifies the
 // note), the subtitle, date and sender, and the list of every file. On full pages
@@ -27,18 +24,18 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 	title := cmp.Or(n.Title, n.Label())
 	s.flowCover(title, "B", titleSize)
 	if n.Description != "" {
-		s.flowCover(strings.Join(strings.Fields(n.Description), " "), "", propertySize)
+		s.flowCover(strings.Join(strings.Fields(n.Description), " "), "", lay.FontSize)
 		s.gap(3)
 	}
 	if date := n.DateString(); date != "" {
-		s.flowCover(date, "", propertySize)
+		s.flowCover(date, "", lay.FontSize)
 	}
 	s.gap(4)
 	if n.ID != "" && n.ID != title { // a title of its own must not hide the ID
-		s.flowCover(n.ID, "", propertySize)
+		s.flowCover(n.ID, "", lay.FontSize)
 	}
 	if n.From != "" {
-		s.flowCover("From: "+n.From, "", propertySize)
+		s.flowCover("From: "+n.From, "", lay.FontSize)
 	}
 	s.gap(8)
 
