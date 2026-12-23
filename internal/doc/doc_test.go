@@ -540,3 +540,14 @@ func TestCoverAlignment(t *testing.T) {
 		t.Errorf("a booklet is centred, got %v", got)
 	}
 }
+
+func TestListedName(t *testing.T) {
+	for name, want := range map[string]string{
+		"Brakes.md": "Brakes", "Sub/Notes v1.2.MD": "Sub/Notes v1.2", "scan.pdf": "scan.pdf",
+		"readme.txt": "readme.txt", "no extension": "no extension",
+	} {
+		if got := listedName(name); got != want {
+			t.Errorf("%q is listed as %q, want %q", name, got, want)
+		}
+	}
+}

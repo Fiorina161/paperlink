@@ -76,7 +76,8 @@ bw: false          # images in pure black and white instead of grays
 fasteners do not hide it; on a booklet it is centred. From top to bottom: the `title` property large (else the `id` property, else
 the name of the note); the `description` property as a subtitle; the date; the
 `id`, if a title took its place; the sender; and the list of every file with its
-pages. The title is 18 pt bold; everything else is at your `fontsize`.
+pages. File names start on the left, and notes are listed without `.md`. The
+title is 18 pt bold; everything else is at your `fontsize`.
 A file that
 cannot be printed is listed as not included, with the reason.
 

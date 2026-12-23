@@ -3,6 +3,7 @@ package doc
 import (
 	"cmp"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -48,7 +49,7 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 		s.y += 1.5
 	}
 	header := func() {
-		s.aligned(lay.Side, nameWidth, s.y, []run{{"File", "B"}}, size)
+		s.line(lay.Side, s.y, []run{{"File", "B"}}, size)
 		s.aligned(right-statusWidth, statusWidth, s.y, []run{{"Pages", "B"}}, size)
 		s.y += h
 		line()
@@ -66,7 +67,7 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 			}
 			next = last + 1
 		}
-		names := s.wrap([]run{{item.name, ""}}, nameWidth, size)
+		names := s.wrap([]run{{listedName(item.name), ""}}, nameWidth, size)
 		states := s.wrap([]run{{status, ""}}, statusWidth, size)
 		rows := max(len(names), len(states))
 		page := s.pdf.PageNo()
@@ -76,7 +77,7 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 		}
 		for i := range rows {
 			if i < len(names) {
-				s.aligned(lay.Side, nameWidth, s.y, names[i], size)
+				s.line(lay.Side, s.y, names[i], size) // names always start on the left
 			}
 			if i < len(states) {
 				s.aligned(right-statusWidth, statusWidth, s.y, states[i], size)
@@ -118,4 +119,13 @@ func (s *sheet) flowCover(text, style string, size float64) {
 		s.aligned(s.lay.Side, s.width(), s.y, line, size)
 		s.y += h
 	}
+}
+
+// listedName is how a file is named in the list: notes go without their
+// extension.
+func listedName(name string) string {
+	if KindOf(name) == Markdown {
+		return strings.TrimSuffix(name, filepath.Ext(name))
+	}
+	return name
 }
