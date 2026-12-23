@@ -28,6 +28,7 @@ type manifestItem struct {
 	name   string
 	part   *part
 	reason string // why it is not in the printout
+	isNote bool   // the text of the note itself
 }
 
 // attachment is a file printed after the text of the note.
@@ -59,7 +60,7 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 			return nil, 0, err
 		}
 		p.name = n.Name + ".md"
-		items = append(items, manifestItem{name: p.name, part: p})
+		items = append(items, manifestItem{name: p.name, part: p, isNote: true})
 	}
 	more, err := listFiles(n)
 	if err != nil {

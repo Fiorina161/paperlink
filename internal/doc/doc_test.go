@@ -551,3 +551,21 @@ func TestListedName(t *testing.T) {
 		}
 	}
 }
+
+func TestHasFiles(t *testing.T) {
+	note := manifestItem{name: "N.md", isNote: true}
+	for name, c := range map[string]struct {
+		items []manifestItem
+		want  bool
+	}{
+		"nothing":          {nil, false},
+		"the note alone":   {[]manifestItem{note}, false},
+		"a file":           {[]manifestItem{note, {name: "a.pdf"}}, true},
+		"files, no text":   {[]manifestItem{{name: "a.pdf"}}, true},
+		"only a lost file": {[]manifestItem{note, {name: "gone.pdf", reason: "missing"}}, true},
+	} {
+		if got := hasFiles(c.items); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

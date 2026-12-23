@@ -38,6 +38,9 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 	if n.From != "" {
 		s.flowCover("From: "+n.From, "", lay.FontSize)
 	}
+	if !hasFiles(items) {
+		return s.bytes() // the note alone needs no list
+	}
 	s.gap(8)
 
 	size, between := lay.FontSize, 4.0
@@ -128,4 +131,9 @@ func listedName(name string) string {
 		return strings.TrimSuffix(name, filepath.Ext(name))
 	}
 	return name
+}
+
+// hasFiles reports whether there is anything to list besides the note itself.
+func hasFiles(items []manifestItem) bool {
+	return slices.ContainsFunc(items, func(i manifestItem) bool { return !i.isNote })
 }
