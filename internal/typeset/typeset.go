@@ -144,11 +144,12 @@ func tail(s string, n int) string {
 	return s
 }
 
-// titleBlock is raw LaTeX for a centred heading set like the first-level ones.
+// titleBlock is raw LaTeX for a centred heading spaced like the first-level
+// ones, at 18 pt like the title of the cover.
 // The title is taken literally.
 func titleBlock(title string) string {
 	title = latexEscape(strings.Join(strings.Fields(title), " "))
-	return "```{=latex}\n\\begingroup\\renewcommand*{\\raggedsection}{\\centering}\\section*{" + title + "}\\endgroup\n```\n\n"
+	return "```{=latex}\n\\begingroup\\renewcommand*{\\raggedsection}{\\centering}\\section*{\\fontsize{18}{22}\\selectfont " + title + "}\\endgroup\n```\n\n"
 }
 
 var latexSpecials = strings.NewReplacer(`\`, `\textbackslash{}`, `&`, `\&`, `%`, `\%`, `$`, `\$`, `#`, `\#`,

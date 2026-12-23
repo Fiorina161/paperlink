@@ -11,7 +11,7 @@ import (
 
 // titleSize is the size of the title on the cover, in points. Everything else
 // there is at the size of the text.
-const titleSize = 16.0
+const titleSize = 18.0
 
 // coverSheet lays out the first page: the title (else what identifies the
 // note), the subtitle, date and sender, and the list of every file. On full pages

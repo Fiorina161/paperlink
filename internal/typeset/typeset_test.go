@@ -107,7 +107,7 @@ func TestRender(t *testing.T) {
 
 func TestTitleBlock(t *testing.T) {
 	got := titleBlock("R&D_notes  50% #1 {a}")
-	want := "```{=latex}\n\\begingroup\\renewcommand*{\\raggedsection}{\\centering}\\section*{R\\&D\\_notes 50\\% \\#1 \\{a\\}}\\endgroup\n```\n\n"
+	want := "```{=latex}\n\\begingroup\\renewcommand*{\\raggedsection}{\\centering}\\section*{\\fontsize{18}{22}\\selectfont R\\&D\\_notes 50\\% \\#1 \\{a\\}}\\endgroup\n```\n\n"
 	if got != want {
 		t.Errorf("got %q\nwant %q", got, want)
 	}

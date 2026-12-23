@@ -76,7 +76,7 @@ bw: false          # images in pure black and white instead of grays
 fasteners do not hide it; on a booklet it is centred. From top to bottom: the `title` property large (else the `id` property, else
 the name of the note); the `description` property as a subtitle; the date; the
 `id`, if a title took its place; the sender; and the list of every file with its
-pages. The title is 16 pt bold; everything else is at your `fontsize`.
+pages. The title is 18 pt bold; everything else is at your `fontsize`.
 A file that
 cannot be printed is listed as not included, with the reason.
 
@@ -101,7 +101,7 @@ name order; folders are not entered). Names are relative to the note's folder.
 | PDF | Pages kept, shrunk to fit inside the margins |
 | JPEG, PNG, GIF, WebP, TIFF | One page per image (per page for TIFF), grayscale, contrast normalized |
 | Plain text | Typeset in monospace |
-| Markdown | Typeset like a note, under its file name (without `.md`) as a centred title |
+| Markdown | Typeset like a note, under its file name (without `.md`) as a centred 18 pt title |
 | Word, Excel, ODF | Converted through LibreOffice |
 | Anything else (HEIC, `.eml`, HTML, video, audio, ...) | Not converted; listed on the cover |
 
