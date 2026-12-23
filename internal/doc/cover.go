@@ -27,7 +27,7 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 	title := cmp.Or(n.Title, n.Label())
 	s.flowCover(title, "B", titleSize)
 	if n.Description != "" {
-		s.flowCover(strings.Join(strings.Fields(n.Description), " "), "B", propertySize)
+		s.flowCover(strings.Join(strings.Fields(n.Description), " "), "", propertySize)
 		s.gap(3)
 	}
 	if date := n.DateString(); date != "" {
