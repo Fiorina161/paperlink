@@ -198,7 +198,7 @@ title: Mechanic visit, brake replacement — écrou
 date: 2026-12-10
 from: Garage Dupuis
 print: page
-files: *
+files: all
 ---
 `
 
@@ -218,7 +218,8 @@ func richFiles(t *testing.T) map[string][]byte {
 		"08_letter.docx":   []byte("needs LibreOffice"),
 		"09_truncated.jpg": sidewaysJPEG(t)[:200],
 		".hidden.pdf":      samplePDF(),
-		"Sub/inside.pdf":   samplePDF(), // a folder is not a file of the note
+		vault.ConfigFile:   []byte("output: x\n"), // the settings are not a file of a note
+		"Sub/inside.pdf":   samplePDF(),           // a folder is not a file of the note
 	}
 }
 
@@ -229,7 +230,7 @@ func needTypeset(t *testing.T) {
 	}
 }
 
-// files: * takes every file of the folder of the note; a note without text is not printed itself.
+// files: all takes every file of the folder of the note; a note without text is not printed itself.
 func TestBuildAllFiles(t *testing.T) {
 	var warnings []string
 	o := testOptions(t, &warnings)
@@ -255,7 +256,7 @@ func TestBuildAllFiles(t *testing.T) {
 			t.Errorf("no warning for %s in\n%s", name, all)
 		}
 	}
-	for _, name := range []string{"hidden", "inside", "Brakes.md"} {
+	for _, name := range []string{"hidden", "inside", "Brakes.md", vault.ConfigFile} {
 		if strings.Contains(all, name) {
 			t.Errorf("%s was taken as a file of the note:\n%s", name, all)
 		}

@@ -16,7 +16,7 @@ Mark a note for printing with a property:
 print: page        # or booklet; none, or no property, means not printed
 
 # all of the following are optional
-files: [invoice.pdf, photo.png]     # files to print after the note, or  files: *
+files: [invoice.pdf, photo.png]     # files to print after the note, or  files: all
 title: Brake replacement            # heads the cover instead of the id or note name
 description: Garage visit, invoice  # subtitle on the cover
 id: "26-0042"                       # names the note in the page stamps
@@ -93,7 +93,7 @@ it as the large line of the cover), `description` (the subtitle there), `date`
 
 **Files** come after the note, which is the first document (a note without text of its
 own is left out, and only its files are printed): those listed in `files`, in order, or every file in
-the note's folder with `files: *` (the note itself and hidden files excepted, in
+the note's folder with `files: all` (the note itself, hidden files and `paperlink.yaml` excepted, in
 name order; folders are not entered). Names are relative to the note's folder.
 
 | File | Handling |

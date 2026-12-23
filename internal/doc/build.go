@@ -200,7 +200,7 @@ func typesetNote(text, title, dir string, o Options, lay Layout) ([]byte, error)
 }
 
 // listFiles returns the files of a note, in print order: those of its files
-// property, then, for files: *, the others in its folder. Names that cannot be
+// property, then, for files: all, the others in its folder. Names that cannot be
 // used come back with a reason.
 func listFiles(n vault.Note) ([]attachment, error) {
 	var list []attachment
@@ -224,7 +224,7 @@ func listFiles(n vault.Note) ([]attachment, error) {
 			return nil, err
 		}
 		for _, e := range entries { // sorted by name
-			if e.Type().IsRegular() && !strings.HasPrefix(e.Name(), ".") {
+			if e.Type().IsRegular() && !strings.HasPrefix(e.Name(), ".") && e.Name() != vault.ConfigFile {
 				add(e.Name(), filepath.Join(n.Dir, e.Name()))
 			}
 		}

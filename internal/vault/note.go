@@ -41,7 +41,7 @@ type Note struct {
 	Date        time.Time // the date property, else the creation date of the file
 	Print       Format
 	Files       []string // the files property: attachments in the note's folder, in page order
-	All         bool     // files: * , every file of the note's folder
+	All         bool     // files: all, every file of the note's folder
 	Body        string   // the text after the properties
 	Digest      string   // SHA-256 of the whole file, in hex
 
@@ -115,9 +115,11 @@ func ParseNote(path string, data []byte) Note {
 	} else if v := text("files"); v != "" {
 		n.Files = []string{v}
 	}
-	if i := slices.Index(n.Files, "*"); i >= 0 {
+	// "all" stands for the whole folder; * is its older spelling.
+	isAll := func(name string) bool { return strings.EqualFold(name, "all") || name == "*" }
+	if slices.ContainsFunc(n.Files, isAll) {
 		n.All = true
-		if n.Files = slices.Delete(n.Files, i, i+1); len(n.Files) == 0 {
+		if n.Files = slices.DeleteFunc(n.Files, isAll); len(n.Files) == 0 {
 			n.Files = nil
 		}
 	}
