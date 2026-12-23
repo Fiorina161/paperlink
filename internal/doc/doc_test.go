@@ -196,7 +196,7 @@ const richNote = `---
 id: "26-0012"
 title: Mechanic visit, brake replacement — écrou
 date: 2026-12-10
-from: Garage Dupuis
+source: Garage Dupuis
 print: page
 files: all
 ---

@@ -15,7 +15,7 @@ import (
 const titleSize = 18.0
 
 // coverSheet lays out the first page: the title (else what identifies the
-// note), the subtitle, date and sender, and the list of every file. On full pages
+// note), the subtitle, date and source, and the list of every file. On full pages
 // everything is aligned right, because fasteners hide the left of the sheet; on a
 // booklet it is centred. Page numbers assume a cover of
 // coverPages pages.
@@ -35,8 +35,8 @@ func coverSheet(n vault.Note, items []manifestItem, coverPages int, o Options, l
 	if n.ID != "" && n.ID != title { // a title of its own must not hide the ID
 		s.flowCover(n.ID, "", lay.FontSize)
 	}
-	if n.From != "" {
-		s.flowCover("From: "+n.From, "", lay.FontSize)
+	if n.Source != "" {
+		s.flowCover("Source: "+n.Source, "", lay.FontSize)
 	}
 	if !hasFiles(items) {
 		return s.bytes() // the note alone needs no list

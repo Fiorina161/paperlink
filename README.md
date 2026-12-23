@@ -21,7 +21,7 @@ title: Brake replacement            # heads the cover instead of the id or note 
 description: Garage visit, invoice  # subtitle on the cover
 id: "26-0042"                       # names the note in the page stamps
 date: 2026-12-10                    # else the date the file was created
-from: Garage Dupuis                 # sender, on the cover
+source: Garage Dupuis               # who or where it comes from, on the cover
 ---
 ```
 
@@ -75,7 +75,7 @@ bw: false          # images in pure black and white instead of grays
 **The cover sheet** is always there. On full pages it is aligned right, so that
 fasteners do not hide it; on a booklet it is centred. From top to bottom: the `title` property large (else the `id` property, else
 the name of the note); the `description` property as a subtitle; the date; the
-`id`, if a title took its place; the sender; and, if the note has other files, the list of every file with its
+`id`, if a title took its place; the source; and, if the note has other files, the list of every file with its
 pages. File names start on the left, and notes are listed without `.md`. The
 title is 18 pt bold; everything else is at your `fontsize`.
 A file that
@@ -90,7 +90,8 @@ title, and the "mathematical" bold and italic letters pasted from social network
 become real emphasis. LaTeX commands are not interpreted. The properties used are
 `id` (identifies the note in the page stamps and on the cover), `title` (replaces
 it as the large line of the cover), `description` (the subtitle there), `date`
-(else the date the file was created) and `from`. All are optional.
+(else the date the file was created) and `source` (who or
+where it comes from, such as the web address a clipper saved). All are optional.
 
 **Files** come after the note, which is the first document (a note without text of its
 own is left out, and only its files are printed): those listed in `files`, in order, or every file in

@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -33,11 +34,11 @@ func (f Format) String() string { return [...]string{"none", "page", "booklet"}[
 type Note struct {
 	Path        string // absolute path of the .md file
 	Dir         string
-	Name        string // file name without ".md"
-	ID          string // the id property, or ""
-	Title       string // the title property: replaces the label on the cover
-	Description string // the description property: the subtitle on the cover
-	From        string
+	Name        string    // file name without ".md"
+	ID          string    // the id property, or ""
+	Title       string    // the title property: replaces the label on the cover
+	Description string    // the description property: the subtitle on the cover
+	Source      string    // the source property: who or where it comes from
 	Date        time.Time // the date property, else the creation date of the file
 	Print       Format
 	Files       []string // the files property: attachments in the note's folder, in page order
@@ -105,7 +106,8 @@ func ParseNote(path string, data []byte) Note {
 		}
 		return strings.TrimSpace(node.Value)
 	}
-	n.ID, n.From = text("id"), text("from")
+	// "from" is the older name of source.
+	n.ID, n.Source = text("id"), cmp.Or(text("source"), text("from"))
 	if node := fields["files"]; node.Kind == yaml.SequenceNode {
 		for _, c := range node.Content {
 			if c.Kind == yaml.ScalarNode && c.Tag != "!!null" {

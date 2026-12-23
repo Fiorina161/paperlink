@@ -87,8 +87,8 @@ func TestParseNote(t *testing.T) {
 		}},
 		{"title and description", "---\ntitle: \"A title\"\ndescription: A subtitle\n---\n# Heading\n", func(n Note) bool { return n.Title == "A title" && n.Description == "A subtitle" }},
 		{"a heading is not the title", "# Heading\n", func(n Note) bool { return n.Title == "" && n.Description == "" }},
-		{"all properties", "---\nid: \"26-0012\"\ntitle: 2026\nfrom: true\ndate: 2026-12-10T08:00\nprint: Booklet\nfiles:\n  - a.pdf\n  - b.jpg\n---\nbody\n", func(n Note) bool {
-			return n.ID == "26-0012" && n.Label() == "26-0012" && n.Title == "2026" && n.From == "true" &&
+		{"all properties", "---\nid: \"26-0012\"\ntitle: 2026\nsource: true\ndate: 2026-12-10T08:00\nprint: Booklet\nfiles:\n  - a.pdf\n  - b.jpg\n---\nbody\n", func(n Note) bool {
+			return n.ID == "26-0012" && n.Label() == "26-0012" && n.Title == "2026" && n.Source == "true" &&
 				n.DateString() == "2026-12-10" && n.Print == Booklet && slices.Equal(n.Files, []string{"a.pdf", "b.jpg"}) && n.Body == "body\n"
 		}},
 		{"print values", "---\nprint: true\n---\n", func(n Note) bool { return n.Print == Page }},
@@ -104,6 +104,8 @@ func TestParseNote(t *testing.T) {
 		{"never closed", "---\ntitle: A\nno end", func(n Note) bool { return n.Title == "" && strings.HasPrefix(n.Body, "---") }},
 		{"empty properties", "---\n---\ntext", func(n Note) bool { return n.Body == "text" }},
 		{"one file", "---\nfiles: scan.pdf\n---\n", func(n Note) bool { return slices.Equal(n.Files, []string{"scan.pdf"}) && !n.All }},
+		{"from is still read", "---\nfrom: Garage\n---\n", func(n Note) bool { return n.Source == "Garage" }},
+		{"source wins over from", "---\nfrom: Old\nsource: https://example.com/a\n---\n", func(n Note) bool { return n.Source == "https://example.com/a" }},
 		{"all", "---\nfiles: all\nprint: page\n---\n", func(n Note) bool { return n.All && n.Files == nil && n.Print == Page }},
 		{"all as a list property", "---\nfiles:\n  - All\n---\n", func(n Note) bool { return n.All && n.Files == nil }},
 		{"all in brackets with a file", "---\nfiles: [b.pdf, all]\n---\n", func(n Note) bool { return n.All && slices.Equal(n.Files, []string{"b.pdf"}) }},
