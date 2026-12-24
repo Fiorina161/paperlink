@@ -133,8 +133,6 @@ var (
 	reHighlight = regexp.MustCompile(`==([^=\n]+)==`)
 )
 
-var reCallout = regexp.MustCompile(`^(\s*>\s*)\[!([A-Za-z-]+)\][+-]?[ \t]*(.*)$`)
-
 // obsidian rewrites Obsidian-only syntax into something pandoc understands.
 // Code blocks are left alone.
 func obsidian(s string) string {
@@ -163,18 +161,7 @@ func obsidianText(s string) string {
 		return g[1]
 	})
 	s = reHighlight.ReplaceAllString(s, "$1")
-	// A callout becomes a quote that opens with its title in bold.
-	lines := strings.Split(s, "\n")
-	for i, l := range lines {
-		if m := reCallout.FindStringSubmatch(l); m != nil {
-			title := m[3]
-			if title == "" {
-				title = strings.ToUpper(m[2][:1]) + m[2][1:]
-			}
-			lines[i] = m[1] + "**" + title + "**  "
-		}
-	}
-	return strings.Join(lines, "\n")
+	return strings.Join(callouts(strings.Split(s, "\n")), "\n")
 }
 
 var reFence = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")

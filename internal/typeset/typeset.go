@@ -91,6 +91,9 @@ func Render(o Options) ([]byte, error) {
 	src = norm.NFC.String(demath(src))
 	src = obsidian(src)
 	src = processImages(src, o.Dir, td, o.Res, o.Warnf)
+	if strings.Contains(src, calloutBegin) {
+		extra += calloutHeader
+	}
 	// Code blocks with characters the code font lacks (box drawing...) use a fallback monospace.
 	covered := fontCoverage(mono)
 	if miss := missingInCode(src, covered); len(miss) > 0 {

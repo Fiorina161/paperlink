@@ -85,7 +85,7 @@ cannot be printed is listed as not included, with the reason.
 does: serif text, headings, lists, tables, quotes, syntax-highlighted code, images
 (including `![[embeds]]` found anywhere in the vault), and Mermaid diagrams when
 `mmdc` is installed. Obsidian's syntax is handled: wikilinks become their text,
-`%%comments%%` and `==highlights==` disappear, callouts become quotes with a bold
+`%%comments%%` and `==highlights==` disappear, callouts become framed boxes with a bold
 title, and the "mathematical" bold and italic letters pasted from social networks
 become real emphasis. LaTeX commands are not interpreted. The properties used are
 `id` (identifies the note in the page stamps and on the cover), `title` (replaces
