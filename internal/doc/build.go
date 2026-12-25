@@ -201,19 +201,19 @@ func typesetNote(text, title, dir string, o Options, lay Layout) ([]byte, error)
 }
 
 // listFiles returns the files of a note, in print order: those of its files
-// property, then, for files: all, the others in its folder. Names that cannot be
-// used come back with a reason.
+// property, then, for files: all, the others in its folder. Video, sound and the
+// like are left out. Names that cannot be used come back with a reason.
 func listFiles(n vault.Note) ([]attachment, error) {
 	var list []attachment
 	seen := map[string]bool{n.Path: true} // a note is not a file of itself
 	add := func(name, path string) {
-		if !seen[path] {
+		if !seen[path] && !vault.NoPaper(name) {
 			seen[path] = true
 			list = append(list, attachment{name: name, path: path})
 		}
 	}
 	for _, name := range n.Files {
-		if !filepath.IsLocal(name) {
+		if !filepath.IsLocal(name) && !vault.NoPaper(name) {
 			list = append(list, attachment{name: name, missing: "not a file inside the note's folder"})
 			continue
 		}

@@ -213,7 +213,7 @@ func richFiles(t *testing.T) map[string][]byte {
 		"03_photo.jpg":     sidewaysJPEG(t),
 		"04_fax.tiff":      twoPageTIFF(),
 		"05_notes.txt":     []byte("caf\xe9 (Windows-1252)\n\tindented\n" + strings.Repeat("long line ", 40) + "\fsecond page\n"),
-		"06_brakes.mov":    []byte("movie"),
+		"06_brakes.html":   []byte("movie"),
 		"07_broken.pdf":    []byte("this is not a PDF"),
 		"08_letter.docx":   []byte("needs LibreOffice"),
 		"09_truncated.jpg": sidewaysJPEG(t)[:200],
@@ -251,7 +251,7 @@ func TestBuildAllFiles(t *testing.T) {
 		t.Errorf("Build says %d pages", pages)
 	}
 	all := strings.Join(warnings, "\n")
-	for _, name := range []string{"06_brakes.mov", "07_broken.pdf", "08_letter.docx", "09_truncated.jpg"} {
+	for _, name := range []string{"06_brakes.html", "07_broken.pdf", "08_letter.docx", "09_truncated.jpg"} {
 		if !strings.Contains(all, name) {
 			t.Errorf("no warning for %s in\n%s", name, all)
 		}
@@ -378,7 +378,7 @@ func TestEveryNoteStartsOnAFrontSide(t *testing.T) {
 	o := testOptions(t, &warnings)
 	many := ""
 	for i := range 120 {
-		many += fmt.Sprintf("  - %03d_clip.mp4\n", i+1)
+		many += fmt.Sprintf("  - %03d_page.html\n", i+1)
 	}
 	n := writeNote(t, t.TempDir(), "Clips.md", "---\nfiles:\n"+many+"---\n", nil)
 	data, _, err := Build(n, vault.Page, o)
@@ -567,5 +567,25 @@ func TestHasFiles(t *testing.T) {
 		if got := hasFiles(c.items); got != c.want {
 			t.Errorf("%s: %v", name, got)
 		}
+	}
+}
+
+func TestListFilesLeavesOutMedia(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.pdf", "clip.MP4", "song.mp3", "photo.heic"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := listFiles(vault.Note{Dir: dir, Files: []string{"gone.mov", "../out.wav", "a.pdf"}, All: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, a := range list {
+		names = append(names, a.name)
+	}
+	if got := strings.Join(names, " "); got != "a.pdf photo.heic" {
+		t.Errorf("listed: %s", got)
 	}
 }

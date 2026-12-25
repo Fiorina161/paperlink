@@ -79,7 +79,8 @@ the name of the note); the `description` property as a subtitle; the date; the
 pages. File names start on the left, and notes are listed without `.md`. The
 title is 18 pt bold; everything else is at your `fontsize`.
 A file that
-cannot be printed is listed as not included, with the reason.
+cannot be printed is listed as not included, with the reason. Video, sound,
+archives, programs, fonts and databases are left out without a word.
 
 **The note** is typeset by pandoc and XeLaTeX, as [mdbooklet](https://github.com/Fiorina161/mdbooklet)
 does: serif text, headings, lists, tables, quotes, syntax-highlighted code, images
@@ -105,7 +106,8 @@ name order; folders are not entered). Names are relative to the note's folder.
 | Plain text | Typeset in monospace |
 | Markdown | Typeset like a note, under its file name (without `.md`) as a centred 18 pt title |
 | Word, Excel, ODF | Converted through LibreOffice |
-| Anything else (HEIC, `.eml`, HTML, video, audio, ...) | Not converted; listed on the cover |
+| HEIC, `.eml`, HTML and other documents | Not converted; listed on the cover |
+| Video, audio, archives, programs, fonts, databases | Ignored |
 
 In a booklet, pages of other documents are shrunk to the half page, and paperlink
 warns when that makes them much smaller. Use `print: page` for scans.

@@ -75,6 +75,9 @@ func processImages(text, srcDir, td string, res *vault.Resolver, warnf func(stri
 			if reRemote.MatchString(dest) {
 				return m
 			}
+			if vault.NoPaper(dest) {
+				return ""
+			}
 			if reSizeAlt.MatchString(strings.TrimSpace(alt)) {
 				alt = ""
 			}
@@ -232,7 +235,7 @@ func ImagePaths(text, srcDir string, res *vault.Resolver) []string {
 		}
 		for _, g := range reImg.FindAllStringSubmatch(line, -1) {
 			dest := strings.Trim(g[2], "<>")
-			if reRemote.MatchString(dest) {
+			if reRemote.MatchString(dest) || vault.NoPaper(dest) {
 				continue
 			}
 			if path, ok := res.Find(srcDir, dest); ok {
