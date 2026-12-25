@@ -65,6 +65,11 @@ func Available() error {
 
 var reMissing = regexp.MustCompile(`Missing character: There is no (.+?) \(U\+([0-9A-Fa-f]+)\) in font ([^!\n]+)`)
 
+// tidy deals with characters that come with text copied from the web and that
+// fonts may lack: invisible marks are dropped, and the narrow no-break space
+// becomes an ordinary one.
+var tidy = strings.NewReplacer("\ufeff", "", "\u200b", "", "\u2060", "", "\u202f", "\u00a0")
+
 // Render typesets the text and returns a PDF of pages of the requested size.
 func Render(o Options) ([]byte, error) {
 	if err := Available(); err != nil {
@@ -87,7 +92,7 @@ func Render(o Options) ([]byte, error) {
 	}
 	hdr := filepath.Join(td, "header.tex")
 	extra := header
-	src := renderMermaid(o.Text, td, text, o.Warnf)
+	src := renderMermaid(tidy.Replace(o.Text), td, text, o.Warnf)
 	src = norm.NFC.String(demath(src))
 	src = obsidian(src)
 	src = processImages(src, o.Dir, td, o.Res, o.Warnf)
