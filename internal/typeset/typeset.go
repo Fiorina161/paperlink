@@ -68,7 +68,7 @@ var reMissing = regexp.MustCompile(`Missing character: There is no (.+?) \(U\+([
 // tidy deals with characters that come with text copied from the web and that
 // fonts may lack: invisible marks are dropped, and the narrow no-break space
 // becomes an ordinary one.
-var tidy = strings.NewReplacer("\ufeff", "", "\u200b", "", "\u2060", "", "\u202f", "\u00a0")
+var tidy = strings.NewReplacer("\ufeff", "", "\u200b", "", "\u2060", "", "\u202f", "\u00a0", "\ufe0e", "", "\ufe0f", "")
 
 // Render typesets the text and returns a PDF of pages of the requested size.
 func Render(o Options) ([]byte, error) {
@@ -107,6 +107,7 @@ func Render(o Options) ([]byte, error) {
 			extra += `\newfontfamily\fallbackmono{` + fb + `}[Scale=` + monoScale(fb) + "]\n"
 		}
 	}
+	extra += fallbackChars(o.Title+src, fontCoverage(text), have, fontCoverage)
 	if o.Title != "" {
 		src = titleBlock(o.Title) + src
 	}

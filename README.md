@@ -88,7 +88,8 @@ does: serif text, headings, lists, tables, quotes, syntax-highlighted code, imag
 `mmdc` is installed. Obsidian's syntax is handled: wikilinks become their text,
 `%%comments%%` and `==highlights==` disappear, callouts become framed boxes with a bold
 title, and the "mathematical" bold and italic letters pasted from social networks
-become real emphasis. LaTeX commands are not interpreted. The properties used are
+become real emphasis. A symbol the text font lacks, such as ★, is taken from
+another installed font; colour emoji cannot be printed. LaTeX commands are not interpreted. The properties used are
 `id` (identifies the note in the page stamps and on the cover), `title` (replaces
 it as the large line of the cover), `description` (the subtitle there), `date`
 (else the date the file was created) and `source` (who or
