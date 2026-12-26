@@ -140,13 +140,17 @@ function Pandoc(doc)
   for _, b in ipairs(doc.blocks) do
     -- The title and the properties under it span the page.
     local isTitle = b.t == "RawBlock" and (b.text:find("\\pltitle{", 1, true) or b.text:find("% plprops", 1, true))
+    local closing = false -- the end of a box belongs inside it
     if b.t == "RawBlock" then
-      if b.text:match("^\\begin{pl[cw]") then callout = callout + 1 end
-      if b.text:match("^\\end{pl[cw]") then callout = callout - 1 end
+      if b.text:match("^\\begin{pl[cw]") then
+        if callout == 0 then openColumns() end -- the whole box is in a column
+        callout = callout + 1
+      end
+      if b.text:match("^\\end{pl[cw]") then callout, closing = callout - 1, true end
     end
     if isTitle then
       out:insert(b)
-    elseif callout > 0 then
+    elseif callout > 0 or closing then
       -- Inside a box nothing may start a section or leave the columns.
       if b.t == "Header" then
         b = raw("\\plhead{2}{" .. latex(b.content) .. "}")

@@ -182,6 +182,26 @@ style: book
 | `quiet` | Short literary pieces | Narrow column, airy lines, title down the right edge | 12 pt |
 | `zine` | For fun | Tilted black bars behind the headlines | 12 pt |
 
+### Samples
+
+One note, [sample.md](docs/styles/sample.md), printed in each style. Click a page
+for the whole PDF.
+
+<table>
+<tr>
+<td align="center"><a href="docs/styles/book.pdf"><img src="docs/styles/book.png" width="200" alt="The book style"><br><code>book</code></a></td>
+<td align="center"><a href="docs/styles/margin.pdf"><img src="docs/styles/margin.png" width="200" alt="The margin style"><br><code>margin</code></a></td>
+<td align="center"><a href="docs/styles/manual.pdf"><img src="docs/styles/manual.png" width="200" alt="The manual style"><br><code>manual</code></a></td>
+<td align="center"><a href="docs/styles/journal.pdf"><img src="docs/styles/journal.png" width="200" alt="The journal style"><br><code>journal</code></a></td>
+</tr>
+<tr>
+<td align="center"><a href="docs/styles/swiss.pdf"><img src="docs/styles/swiss.png" width="200" alt="The swiss style"><br><code>swiss</code></a></td>
+<td align="center"><a href="docs/styles/typewriter.pdf"><img src="docs/styles/typewriter.png" width="200" alt="The typewriter style"><br><code>typewriter</code></a></td>
+<td align="center"><a href="docs/styles/quiet.pdf"><img src="docs/styles/quiet.png" width="200" alt="The quiet style"><br><code>quiet</code></a></td>
+<td align="center"><a href="docs/styles/zine.pdf"><img src="docs/styles/zine.png" width="200" alt="The zine style"><br><code>zine</code></a></td>
+</tr>
+</table>
+
 A styled text opens with its title: the `title` property, else a `# heading` on its
 first line, else the name of the note. In `quiet`, a title of more than 34
 characters is set across the page instead of down its edge. In a booklet every

@@ -45,6 +45,7 @@ for target in windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 linux/amd64 
 	CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
 		-ldflags "-s -w -X main.version=$version" -o "$stage/$name/$binary" .
 	cp README.md LICENSE DESIGN.md style-reference.pdf "$notices" "$stage/$name/"
+	cp -R docs "$stage/$name/"
 	if [ "$os" = windows ]; then
 		(cd "$stage" && zip -qr "$root/dist/$name.zip" "$name")
 	else

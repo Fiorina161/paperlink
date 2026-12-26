@@ -25,7 +25,7 @@ func TestStyles(t *testing.T) {
 		t.Skip(err)
 	}
 	const text = "Text with a note.[^1]\n\n## A heading with `code`[^2]\n\n> [!warning] Careful\n> ## Inside\n> | a | b |\n> |---|---|\n> | 1 | 2 |\n\n" +
-		"- item\n\n  | x |\n  |---|\n  | 1 |\n\n| n | m |\n|---|---|\n| one | 2 |\n\n$$x^2$$\n\n---\n\n[^1]: first\n[^2]: second\n"
+		"- item\n\n  | x |\n  |---|\n  | 1 |\n\n| n | m |\n|---|---|\n| one | 2 |\n\n> [!note]\n> right after a table\n\n$$x^2$$\n\n---\n\n[^1]: first\n[^2]: second\n"
 	for _, s := range styles {
 		for _, booklet := range []bool{false, true} {
 			paperW, paperH := 215.9, 279.4
