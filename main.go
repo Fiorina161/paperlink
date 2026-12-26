@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/Fiorina161/paperlink/internal/doc"
+	"github.com/Fiorina161/paperlink/internal/typeset"
 	"github.com/Fiorina161/paperlink/internal/vault"
 )
 
@@ -25,7 +26,7 @@ Usage:
 
 Mark a note with the property  print: page  or  print: booklet  . The properties
 wrap: false  (keep line breaks) and  style:  (book, margin, manual, journal,
-swiss, typewriter, quiet or zine) change how its text is set. Every marked
+swiss, typewriter, quiet, zine or none) change how its text is set. Every marked
 note under the folder (the current folder by default) becomes a PDF, with a
 cover sheet, the text of the note and the files it lists. A note
 named as the folder is printed whatever its property says. A note whose PDF is
@@ -101,6 +102,10 @@ func (a *app) run(args []string) error {
 	settings, err := vault.LoadSettings(root)
 	if err != nil {
 		return err
+	}
+	if st := settings.Style; st != "" && !strings.EqualFold(st, typeset.NoStyle) && typeset.StyleByName(st) == nil {
+		return fmt.Errorf("%s: style must be one of %s, %s; not %q",
+			filepath.Join(root, vault.ConfigFile), typeset.NoStyle, typeset.StyleNames(), st)
 	}
 	if settings.Output == "" {
 		return fmt.Errorf("no output folder: set output: in %s", filepath.Join(root, vault.ConfigFile))
@@ -245,7 +250,7 @@ func (a *app) printAll(notes []vault.Note, prints []fingerprinted, s vault.Setti
 	}
 	defer os.RemoveAll(work)
 	options := doc.Options{Font: font, Paper: doc.PaperByName(s.Paper), FontSize: float64(s.FontSize), BW: s.BW,
-		Work: work, Res: vault.NewResolver(s.Root), Warnf: a.warnf}
+		Style: s.Style, Work: work, Res: vault.NewResolver(s.Root), Warnf: a.warnf}
 
 	failed := 0
 	for i, n := range notes {

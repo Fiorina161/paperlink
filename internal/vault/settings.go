@@ -25,6 +25,10 @@ const ConfigTemplate = `# paperlink settings for this vault. Remove the "#" to c
 # Size of the body text in points, from 9 to 12.
 # fontsize: 10
 
+# Look of the typeset text: none (default), book, margin, manual, journal,
+# swiss, typewriter, quiet or zine. A note's style property overrides it.
+# style: none
+
 # Print images in pure black and white instead of grays.
 # bw: false
 
@@ -38,6 +42,7 @@ type Settings struct {
 	Paper    string `yaml:"paper"`
 	FontSize int    `yaml:"fontsize"`
 	BW       bool   `yaml:"bw"`
+	Style    string `yaml:"style"` // of notes that name none; "" or "none" for no style
 	Output   string `yaml:"output"`
 
 	Root string `yaml:"-"` // folder holding paperlink.yaml; "" without a vault

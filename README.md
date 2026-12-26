@@ -69,8 +69,9 @@ git finds `.git`; `paperlink --init` writes one. A vault needs it.
 ```yaml
 output: ~/Prints   # folder for the PDFs (required); relative to the vault otherwise
 paper: letter      # or a4
-fontsize: 10       # body text, 9 to 12
+fontsize: 10       # body text without a style, 9 to 12
 bw: false          # images in pure black and white instead of grays
+style: none        # look of the text: none, or one of the styles below
 ```
 
 ## What is printed
@@ -160,9 +161,18 @@ line breaks.
 ## Styles: `style`
 
 `style` gives the typeset text one of eight looks, for the note and for attached
-Markdown. The cover, the page stamps and other files do not change. Without `style`
-the text is set in the usual serif at your `fontsize`; a styled text has the size
-that belongs to its style.
+Markdown. The cover, the page stamps and other files do not change.
+
+Set it for the whole vault in `paperlink.yaml`, for one note in its properties,
+or both. The note wins:
+
+| In `paperlink.yaml` | In the note | The note is printed |
+| --- | --- | --- |
+| nothing, or `none` | nothing | without a style |
+| nothing, or `none` | `style: book` | as `book` |
+| `style: manual` | nothing | as `manual` |
+| `style: manual` | `style: book` | as `book` |
+| `style: manual` | `style: none` | without a style |
 
 ```yaml
 ---
@@ -170,6 +180,11 @@ print: page
 style: book
 ---
 ```
+
+Without a style the text is set in the usual serif at your `fontsize`. A styled
+text has the size that belongs to its style, whether the style comes from the note
+or from the vault; the `fontsize` of `paperlink.yaml` then applies to the cover and
+attached text files only, while the `fontsize` of a note overrides both.
 
 | `style` | Suits | Look | Size |
 | --- | --- | --- | --- |

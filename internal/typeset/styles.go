@@ -93,6 +93,26 @@ var styles = []*Style{
 			texFace("texgyreheroscn", ".otf", "bold", "bolditalic", "bold", "bolditalic"))},
 }
 
+// NoStyle is the style value that asks for the usual look.
+const NoStyle = "none"
+
+// ChooseStyle returns the style of a note: the one it names, else that of the
+// vault. It is nil for none. known is false when the note names a style that
+// does not exist, and the vault's is used instead.
+func ChooseStyle(note, vault string) (style *Style, known bool) {
+	note = strings.TrimSpace(note)
+	switch {
+	case strings.EqualFold(note, NoStyle):
+		return nil, true
+	case note == "":
+		return StyleByName(vault), true
+	}
+	if s := StyleByName(note); s != nil {
+		return s, true
+	}
+	return StyleByName(vault), false
+}
+
 // StyleByName returns the style of that name, or nil.
 func StyleByName(s string) *Style {
 	s = strings.TrimSpace(s)

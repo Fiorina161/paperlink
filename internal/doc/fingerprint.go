@@ -25,7 +25,7 @@ func Fingerprint(n vault.Note, format vault.Format, s vault.Settings, res *vault
 	h := sha256.New()
 	field := func(parts ...any) { fmt.Fprintln(h, parts...) }
 	field("paperlink", version)
-	field("settings", format, s.Paper, s.FontSize, s.BW)
+	field("settings", format, s.Paper, s.FontSize, s.BW, s.Style)
 	field("note", n.Digest)
 	file := func(label, path string) {
 		sum, err := sumFile(path)

@@ -19,6 +19,7 @@ type Options struct {
 	Paper    Paper
 	FontSize float64
 	BW       bool
+	Style    string // the style of notes that name none
 	Work     string // scratch folder for LibreOffice
 	Res      *vault.Resolver
 	Warnf    func(format string, args ...any)
@@ -59,10 +60,9 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 	o.keepBreaks = !n.Wrap
 	warnf := func(format string, args ...any) { o.Warnf("%s: "+format, append([]any{label}, args...)...) }
 
-	if n.Style != "" {
-		if o.style = typeset.StyleByName(n.Style); o.style == nil {
-			warnf("there is no style %q (there are %s); using the usual look", n.Style, typeset.StyleNames())
-		}
+	var known bool
+	if o.style, known = typeset.ChooseStyle(n.Style, o.Style); !known {
+		warnf("there is no style %q (there are %s and %s); using that of the vault", n.Style, typeset.StyleNames(), typeset.NoStyle)
 	}
 
 	var items []manifestItem

@@ -42,3 +42,28 @@ func TestStyles(t *testing.T) {
 		}
 	}
 }
+
+func TestChooseStyle(t *testing.T) {
+	for _, c := range []struct {
+		note, vault, want string
+		known             bool
+	}{
+		{"", "", "", true},
+		{"", "none", "", true},
+		{"", "Book", "book", true},
+		{"swiss", "book", "swiss", true},
+		{"None", "book", "", true},
+		{"book", "none", "book", true},
+		{"gothic", "book", "book", false},
+		{"gothic", "", "", false},
+	} {
+		s, known := ChooseStyle(c.note, c.vault)
+		got := ""
+		if s != nil {
+			got = s.Name
+		}
+		if got != c.want || known != c.known {
+			t.Errorf("note %q, vault %q: %q %t", c.note, c.vault, got, known)
+		}
+	}
+}

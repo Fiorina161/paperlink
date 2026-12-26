@@ -463,6 +463,9 @@ func TestFingerprint(t *testing.T) {
 	}
 	changed("the format", Fingerprint(note(text), vault.Booklet, s, res, "v1"))
 	changed("the version", Fingerprint(note(text), vault.Page, s, res, "v2"))
+	styled := s
+	styled.Style = "book"
+	changed("the style of the vault", Fingerprint(note(text), vault.Page, styled, res, "v1"))
 	for name, mod := range map[string]func(*vault.Settings){
 		"paper": func(s *vault.Settings) { s.Paper = "a4" }, "font size": func(s *vault.Settings) { s.FontSize = 11 },
 		"bw": func(s *vault.Settings) { s.BW = true },
