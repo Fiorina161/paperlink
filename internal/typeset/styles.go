@@ -36,7 +36,7 @@ type Style struct {
 	text   []face
 	mono   []face // nil for the usual code font
 	head   []face // headline font, or nil
-	size   int    // body size in points
+	size   int    // body size in points that the other sizes are designed for
 	spread float64
 	// Margins of full pages in inches: top, right, bottom, left.
 	margins [4]float64
@@ -253,9 +253,12 @@ func styledTitleBlock(title string) string {
 }
 
 // header is the LaTeX preamble of the style.
-func (l *look) header(booklet bool) string {
+func (l *look) header(booklet bool, size int) string {
 	var b strings.Builder
 	b.WriteString("\n" + l.fonts)
+	// \plsize is a size of the design, scaled with the body text.
+	fmt.Fprintf(&b, "\\def\\plscale{%.4f}\n", float64(size)/float64(l.size))
+	b.WriteString("\\newcommand{\\plsize}[2]{\\fontsize{\\fpeval{#1*\\plscale}}{\\fpeval{#2*\\plscale}}\\selectfont}\n")
 	fmt.Fprintf(&b, "\\linespread{%.2f}\\selectfont\n", l.spread)
 	b.WriteString(commonStyle)
 	b.WriteString(styleHeaders[l.Name])
@@ -289,15 +292,15 @@ const ragged = `\AtBeginDocument{\raggedright\setlength{\parskip}{0.6\baselinesk
 // level and a text) and what else sets it apart.
 var styleHeaders = map[string]string{
 	"book": indented + `\usepackage{lettrine}
-\newcommand{\pltitle}[1]{\begin{center}\itshape\fontsize{25}{30}\selectfont #1\end{center}\vspace{1.5\baselineskip}}
+\newcommand{\pltitle}[1]{\begin{center}\itshape\plsize{25}{30} #1\end{center}\vspace{1.5\baselineskip}}
 \newcommand{\plhead}[2]{\par\addvspace{1.6\baselineskip}{\centering\ifnum#1=1\addfontfeature{LetterSpace=10}\MakeUppercase{#2}\else\itshape #2\fi\par}\nopagebreak\vspace{0.6\baselineskip}}
 `,
 	"margin": ragged + `\usepackage{marginnote}
-\newcommand{\pltitle}[1]{{\fontsize{28}{32}\selectfont #1\par}\vspace{1.5\baselineskip}}
+\newcommand{\pltitle}[1]{{\plsize{28}{32} #1\par}\vspace{1.5\baselineskip}}
 \newcommand{\plhead}[2]{\par\addvspace{1.4\baselineskip}{\itshape\ifnum#1=1\Large\else\large\fi #2\par}\nopagebreak\vspace{0.3\baselineskip}}
 `,
 	"manual": ragged + `\usepackage{tcolorbox}\tcbuselibrary{breakable}
-\newcommand{\pltitle}[1]{{\bfseries\fontsize{22}{26}\selectfont\MakeUppercase{#1}\par}\vspace{1mm}\noindent\rule{\linewidth}{2.5pt}\par}
+\newcommand{\pltitle}[1]{{\bfseries\plsize{22}{26}\MakeUppercase{#1}\par}\vspace{1mm}\noindent\rule{\linewidth}{2.5pt}\par}
 \newtcolorbox{plsection}[1]{breakable, colback=white, colframe=black, colbacktitle=plgray, coltitle=black,
   fonttitle=\ttfamily\bfseries, title={#1}, boxrule=0.6pt, titlerule=0.6pt, arc=0pt, left=3mm, right=3mm,
   before upper={\setlength{\parskip}{0.6\baselineskip}}}
@@ -307,7 +310,7 @@ var styleHeaders = map[string]string{
 `,
 	"journal": indented + `\usepackage{multicol}\usepackage{fancyhdr}\usepackage{amsmath}
 \setlength{\columnseprule}{0.75pt}\setlength{\columnsep}{7mm}
-\newcommand{\pltitle}[1]{\markright{#1}\begin{center}\bfseries\itshape\fontsize{20}{24}\selectfont #1\par\vspace{2mm}\rule{18mm}{1.5pt}\end{center}}
+\newcommand{\pltitle}[1]{\markright{#1}\begin{center}\bfseries\itshape\plsize{20}{24} #1\par\vspace{2mm}\rule{18mm}{1.5pt}\end{center}}
 \newcommand{\plhead}[2]{\par\addvspace{\baselineskip}{\centering\scshape #2\par}\nopagebreak\vspace{0.4\baselineskip}}
 \pagestyle{fancy}\fancyhf{}\fancyhead[C]{\small\scshape\nouppercase{\rightmark}}
 \renewcommand{\headrulewidth}{0.75pt}
@@ -331,7 +334,7 @@ var styleHeaders = map[string]string{
 	"zine": ragged + `\usepackage{graphicx}
 % The maths would be shrunk to the letters of the typewriter font.
 \AtBeginDocument{\ifdefined\setmathfont\setmathfont{latinmodern-math.otf}[Scale=1]\fi}
-\newcommand{\pltilt}[3]{\par\noindent\rotatebox{#1}{\colorbox{black}{\parbox{0.86\linewidth}{\color{white}\plheadfont\raggedright\vspace{2mm}\fontsize{#2}{#2}\selectfont\MakeUppercase{#3}\vspace{2mm}}}}\par}
+\newcommand{\pltilt}[3]{\par\noindent\rotatebox{#1}{\colorbox{black}{\parbox{0.86\linewidth}{\color{white}\plheadfont\raggedright\vspace{2mm}\plsize{#2}{#2}\MakeUppercase{#3}\vspace{2mm}}}}\par}
 \newcommand{\pltitle}[1]{\pltilt{2}{40}{#1}\vspace{1.5\baselineskip}}
 \newcommand{\plhead}[2]{\par\addvspace{\baselineskip}\pltilt{-1}{18}{#2}\nopagebreak}
 `,
@@ -344,21 +347,21 @@ var pageHeaders = map[string]string{
 \renewcommand{\footnote}[1]{\stepcounter{plnote}\textsuperscript{\theplnote}\marginnote{\footnotesize\raggedright\textsuperscript{\theplnote}#1}}
 `,
 	"swiss": `\reversemarginpar
-\newcommand{\pltitle}[1]{\begin{addmargin*}[-47mm]{0pt}{\bfseries\ifpllong\fontsize{32}{36}\else\fontsize{52}{54}\fi\selectfont\raggedright #1\par}\vspace{6mm}\noindent\rule{\linewidth}{4pt}\end{addmargin*}\vspace{\baselineskip}}
+\newcommand{\pltitle}[1]{\begin{addmargin*}[-47mm]{0pt}{\bfseries\ifpllong\plsize{32}{36}\else\plsize{52}{54}\fi\selectfont\raggedright #1\par}\vspace{6mm}\noindent\rule{\linewidth}{4pt}\end{addmargin*}\vspace{\baselineskip}}
 \newcounter{pllabel}
 \newcommand{\plsidelabel}[2]{\ifnum#1=1\stepcounter{pllabel}\leavevmode\marginnote{\small\bfseries\raggedright\ifnum\value{pllabel}<10 0\fi\thepllabel\ #2}\ignorespaces\else{\bfseries #2\par}\nopagebreak\fi}
 `,
-	"quiet": `\newcommand{\plvertical}[1]{\rotatebox{-90}{\fontsize{24}{24}\selectfont\addfontfeature{LetterSpace=30}#1}}
-\newcommand{\pltitle}[1]{\ifpllong{\fontsize{20}{26}\selectfont\addfontfeature{LetterSpace=8}#1\par}\vspace{2\baselineskip}\else\AddToShipoutPictureFG*{\AtPageUpperLeft{\put(\LenToUnit{\dimexpr\paperwidth-22mm\relax},\LenToUnit{-20mm}){\plvertical{#1}}}}\null\fi}
+	"quiet": `\newcommand{\plvertical}[1]{\rotatebox{-90}{\plsize{24}{24}\addfontfeature{LetterSpace=30}#1}}
+\newcommand{\pltitle}[1]{\ifpllong{\plsize{20}{26}\addfontfeature{LetterSpace=8}#1\par}\vspace{2\baselineskip}\else\AddToShipoutPictureFG*{\AtPageUpperLeft{\put(\LenToUnit{\dimexpr\paperwidth-22mm\relax},\LenToUnit{-20mm}){\plvertical{#1}}}}\null\fi}
 `,
 }
 
 // bookletHeaders replace the columns on the small pages of a booklet.
 var bookletHeaders = map[string]string{
-	"swiss": `\newcommand{\pltitle}[1]{{\bfseries\fontsize{34}{36}\selectfont\raggedright #1\par}\vspace{3mm}\noindent\rule{\linewidth}{3pt}\par\vspace{\baselineskip}}
+	"swiss": `\newcommand{\pltitle}[1]{{\bfseries\plsize{34}{36}\raggedright #1\par}\vspace{3mm}\noindent\rule{\linewidth}{3pt}\par\vspace{\baselineskip}}
 \newcounter{pllabel}
 \newcommand{\plsidelabel}[2]{\ifnum#1=1\stepcounter{pllabel}{\bfseries\ifnum\value{pllabel}<10 0\fi\thepllabel\ #2\par}\else{\bfseries #2\par}\fi\nopagebreak}
 `,
-	"quiet": `\newcommand{\pltitle}[1]{{\fontsize{20}{24}\selectfont\addfontfeature{LetterSpace=8}#1\par}\vspace{2\baselineskip}}
+	"quiet": `\newcommand{\pltitle}[1]{{\plsize{20}{24}\addfontfeature{LetterSpace=8}#1\par}\vspace{2\baselineskip}}
 `,
 }

@@ -69,7 +69,7 @@ git finds `.git`; `paperlink --init` writes one. A vault needs it.
 ```yaml
 output: ~/Prints   # folder for the PDFs (required); relative to the vault otherwise
 paper: letter      # or a4
-fontsize: 10       # body text without a style, 9 to 12
+fontsize: 10       # body text, 9 to 12
 bw: false          # images in pure black and white instead of grays
 style: none        # look of the text: none, or one of the styles below
 ```
@@ -142,7 +142,7 @@ has no text. Attached Markdown shows its own properties under its file name.
 
 The `fontsize` of `paperlink.yaml` can be overridden for one note with a `fontsize`
 property, from 8 to 14. It applies to the whole printout of the note: the cover,
-the text and attached text files. It also overrides the size of a `style`.
+the text and attached text files, with or without a `style`.
 
 ## Line breaks: `wrap`
 
@@ -181,21 +181,21 @@ style: book
 ---
 ```
 
-Without a style the text is set in the usual serif at your `fontsize`. A styled
-text has the size that belongs to its style, whether the style comes from the note
-or from the vault; the `fontsize` of `paperlink.yaml` then applies to the cover and
-attached text files only, while the `fontsize` of a note overrides both.
+Styled or not, the text has your `fontsize`: that of the note, else that of
+`paperlink.yaml`, else 10. A style keeps its proportions at every size: titles and
+headings grow and shrink with the text. The styles were designed for a body text of
+12 pt (13 pt for `margin` and `journal`).
 
-| `style` | Suits | Look | Size |
-| --- | --- | --- | --- |
-| `book` | Stories, essays | Justified and indented, centred italic title, spaced capitals, drop capital | 12 pt |
-| `margin` | Mixed text | Footnotes beside their line in a wide right margin | 13 pt |
-| `manual` | Technical text | Numbered sections in boxes, full table grids, heavy boxes for warnings | 12 pt |
-| `journal` | Dense technical text | Two justified columns, running head, numbered paragraphs and equations | 13 pt |
-| `swiss` | Reports, overviews | Very large title over a heavy rule, section labels in a left column | 12 pt |
-| `typewriter` | Drafts, memos | Underlined headings, dashed rules | 12 pt |
-| `quiet` | Short literary pieces | Narrow column, airy lines, title down the right edge | 12 pt |
-| `zine` | For fun | Tilted black bars behind the headlines | 12 pt |
+| `style` | Suits | Look |
+| --- | --- | --- |
+| `book` | Stories, essays | Justified and indented, centred italic title, spaced capitals, drop capital |
+| `margin` | Mixed text | Footnotes beside their line in a wide right margin |
+| `manual` | Technical text | Numbered sections in boxes, full table grids, heavy boxes for warnings |
+| `journal` | Dense technical text | Two justified columns, running head, numbered paragraphs and equations |
+| `swiss` | Reports, overviews | Very large title over a heavy rule, section labels in a left column |
+| `typewriter` | Drafts, memos | Underlined headings, dashed rules |
+| `quiet` | Short literary pieces | Narrow column, airy lines, title down the right edge |
+| `zine` | For fun | Tilted black bars behind the headlines |
 
 ### Samples
 

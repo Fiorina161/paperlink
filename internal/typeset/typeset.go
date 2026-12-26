@@ -46,8 +46,7 @@ type Options struct {
 	Side     float64 // left and right margins
 	Top      float64
 	Bottom   float64
-	FontSize int  // points, 8 to 14
-	OwnSize  bool // FontSize also rules over the size of the style
+	FontSize int // body text in points, 8 to 14; a style scales with it
 	Warnf    func(format string, args ...any)
 
 	KeepBreaks bool   // a line break in the text is a line break on paper
@@ -134,7 +133,7 @@ func Render(o Options) ([]byte, error) {
 	}
 	extra += fallbackChars(o.Title+src, textCovered, have, fontCoverage)
 	if look != nil {
-		extra += look.header(o.Booklet)
+		extra += look.header(o.Booklet, o.FontSize)
 		if o.Title != "" {
 			src = styledTitleBlock(o.Title) + src
 		}
@@ -172,13 +171,9 @@ func Render(o Options) ([]byte, error) {
 		if err := os.WriteFile(filter, styleFilter, 0o644); err != nil {
 			return nil, err
 		}
-		size := look.size
-		if o.OwnSize {
-			size = o.FontSize
-		}
 		args = append(args, "--lua-filter="+filter, "--highlight-style=monochrome",
 			"-M", "plstyle="+o.Style.Name, "-M", fmt.Sprintf("plbooklet=%t", o.Booklet),
-			"-V", fmt.Sprintf("fontsize=%dpt", size),
+			"-V", fmt.Sprintf("fontsize=%dpt", o.FontSize),
 			"-V", "geometry="+look.geometry(o.PaperW, o.PaperH, o.Booklet))
 	}
 	out, err := exec.Command("pandoc", args...).CombinedOutput()

@@ -28,7 +28,6 @@ type Options struct {
 	// attached Markdown.
 	keepBreaks bool
 	style      *typeset.Style
-	ownSize    bool             // FontSize is that of the note, so it rules over the style
 	properties []vault.Property // of the document being typeset
 }
 
@@ -50,7 +49,7 @@ type attachment struct {
 // order, two to a side. It returns the PDF and its number of pages.
 func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int, err error) {
 	if n.FontSize > 0 {
-		o.FontSize, o.ownSize = float64(n.FontSize), true
+		o.FontSize = float64(n.FontSize)
 	}
 	lay, multiple := PageLayout(o.Paper, o.FontSize), 2 // the front and back of a sheet
 	if format == vault.Booklet {
@@ -226,7 +225,7 @@ func typesetNote(text, title, dir string, o Options, lay Layout) ([]byte, error)
 		PaperW: lay.Paper.W, PaperH: lay.Paper.H, Side: lay.Side, Top: lay.Top, Bottom: lay.Bottom,
 		FontSize: int(lay.FontSize + 0.5), Warnf: o.Warnf,
 		KeepBreaks: o.keepBreaks, Style: o.style, Booklet: lay.Centered,
-		Properties: o.properties, OwnSize: o.ownSize,
+		Properties: o.properties,
 	})
 }
 
