@@ -245,3 +245,12 @@ func TestOtherProperties(t *testing.T) {
 		t.Errorf("got %s\nwant %s", s, want)
 	}
 }
+
+func TestFontSize(t *testing.T) {
+	for value, want := range map[string]string{"11": "11 0", "14pt": "14 0", "20": "0 1", "big": "0 1", "": "0 0"} {
+		n := ParseNote("/v/n.md", []byte("---\nfontsize: "+value+"\n---\n"))
+		if got := fmt.Sprint(n.FontSize, " ", len(n.Warnings)); got != want || len(n.Properties) != 0 {
+			t.Errorf("%q: %s %v, want %s", value, got, n.Properties, want)
+		}
+	}
+}

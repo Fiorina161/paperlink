@@ -18,7 +18,7 @@ type Property struct {
 }
 
 // used are the properties that steer paperlink or are on the cover.
-var used = []string{"print", "files", "title", "description", "date", "id", "source", "from", "wrap", "style"}
+var used = []string{"print", "files", "title", "description", "date", "id", "source", "from", "wrap", "style", "fontsize"}
 
 // otherProperties returns, in the order written, the properties paperlink does
 // not use that have a value.

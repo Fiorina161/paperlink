@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -45,6 +46,7 @@ type Note struct {
 	All         bool       // files: all, every file of the note's folder
 	Wrap        bool       // the wrap property; false keeps every line break of the text
 	Style       string     // the style property: the look of the typeset text, or ""
+	FontSize    int        // the fontsize property, in points; 0 for the usual size
 	Body        string     // the text after the properties
 	Properties  []Property // those paperlink does not use, to print under the title
 	Digest      string     // SHA-256 of the whole file, in hex
@@ -143,6 +145,13 @@ func ParseNote(path string, data []byte) Note {
 
 	n.Title, n.Description = text("title"), text("description")
 	n.Style = text("style")
+	if v := text("fontsize"); v != "" {
+		if size, err := strconv.Atoi(strings.TrimSpace(strings.TrimSuffix(v, "pt"))); err == nil && size >= 8 && size <= 14 {
+			n.FontSize = size
+		} else {
+			n.Warnings = append(n.Warnings, fmt.Sprintf("fontsize: %q is not a size from 8 to 14", v))
+		}
+	}
 	switch v := strings.ToLower(text("wrap")); v {
 	case "", "true", "yes":
 		n.Wrap = true

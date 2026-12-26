@@ -23,6 +23,7 @@ id: "26-0042"                       # names the note in the page stamps
 date: 2026-12-10                    # else the date the file was created
 source: Garage Dupuis               # who or where it comes from, on the cover
 style: manual                       # the look of the text, see Styles
+fontsize: 12                        # text size for this note, 8 to 14
 wrap: false                         # keep the line breaks as typed
 ---
 ```
@@ -119,9 +120,8 @@ warns when that makes them much smaller. Use `print: page` for scans.
 
 Every other property of a note is printed under its title, followed by a rule:
 all but `print`, `files`, `title`, `description`, `date`, `id`, `source`, `from`,
-`wrap` and `style`, which paperlink uses itself. They keep the order in which they
-are written. Short ones share a line; lists and long values have a line each.
-Empty properties are left out.
+`wrap`, `style` and `fontsize`, which paperlink uses itself. Each has a line of its
+own, aligned left, in the order written. Empty properties are left out.
 
 ```yaml
 rendement: 8 portions
@@ -130,10 +130,18 @@ cuisson: 2 h
 ```
 
 > **Sauce à spaghetti**<br>
-> Rendement: 8 portions · Preparation: 20 min · Cuisson: 2 h
+> Rendement: 8 portions<br>
+> Preparation: 20 min<br>
+> Cuisson: 2 h
 
 A note that has such properties opens with its title, and is printed even when it
 has no text. Attached Markdown shows its own properties under its file name.
+
+## Text size: `fontsize`
+
+The `fontsize` of `paperlink.yaml` can be overridden for one note with a `fontsize`
+property, from 8 to 14. It applies to the whole printout of the note: the cover,
+the text and attached text files. It also overrides the size of a `style`.
 
 ## Line breaks: `wrap`
 

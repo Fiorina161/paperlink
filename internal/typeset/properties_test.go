@@ -1,23 +1,19 @@
 package typeset
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/Fiorina161/paperlink/internal/vault"
 )
 
-func TestPropertyLines(t *testing.T) {
-	one := func(name, v string) vault.Property { return vault.Property{Name: name, Values: []string{v}} }
-	got := fmt.Sprint(propertyLines([]vault.Property{
-		one("A", "1"), one("B", "2"),
+func TestPropertyBlock(t *testing.T) {
+	got := propertyBlock([]vault.Property{
+		{Name: "A", Values: []string{"1"}},
 		{Name: "Tags", Values: []string{"x", "y"}, List: true},
-		one("C", "3"), one("Long", strings.Repeat("z", 40)), one("D", "4"),
-	}))
-	want := fmt.Sprintf("[[[A 1] [B 2]] [[Tags x, y]] [[C 3]] [[Long %s]] [[D 4]]]", strings.Repeat("z", 40))
-	if got != want {
-		t.Errorf("got %s\nwant %s", got, want)
+	}, nil)
+	if !strings.Contains(got, "\\raggedright\nA: 1\\par\nTags: x, y\\par\n") {
+		t.Errorf("got:\n%s", got)
 	}
 }
 
