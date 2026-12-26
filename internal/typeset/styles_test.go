@@ -7,13 +7,15 @@ import (
 )
 
 func TestStyleByName(t *testing.T) {
-	for in, want := range map[string]string{"A": "A", " c ": "C", "Swiss": "E", "zine": "H"} {
-		if s := StyleByName(in); s == nil || s.Letter != want {
+	for in, want := range map[string]string{"book": "book", " Manual ": "manual", "SWISS": "swiss", "zine": "zine"} {
+		if s := StyleByName(in); s == nil || s.Name != want {
 			t.Errorf("%q: %v", in, s)
 		}
 	}
-	if s := StyleByName("gothic"); s != nil {
-		t.Errorf("found %s", s.Letter)
+	for _, in := range []string{"gothic", "A"} {
+		if s := StyleByName(in); s != nil {
+			t.Errorf("%q: found %s", in, s.Name)
+		}
 	}
 }
 
@@ -34,7 +36,7 @@ func TestStyles(t *testing.T) {
 				PaperW: paperW, PaperH: paperH, Side: 15, Top: 12, Bottom: 16, FontSize: 10,
 				Style: s, Booklet: booklet, KeepBreaks: true, Warnf: t.Logf})
 			if err != nil {
-				t.Errorf("style %s, booklet %t: %v", s.Letter, booklet, err)
+				t.Errorf("style %s, booklet %t: %v", s.Name, booklet, err)
 			}
 		}
 	}

@@ -23,7 +23,9 @@ const usage = `paperlink prints the notes of an Obsidian vault that are marked f
 Usage:
   paperlink [options] [vault] [folder]
 
-Mark a note with the property  print: page  or  print: booklet  . Every marked
+Mark a note with the property  print: page  or  print: booklet  . The properties
+wrap: false  (keep line breaks) and  style:  (book, margin, manual, journal,
+swiss, typewriter, quiet or zine) change how its text is set. Every marked
 note under the folder (the current folder by default) becomes a PDF, with a
 cover sheet, the text of the note and the files it lists. A note
 named as the folder is printed whatever its property says. A note whose PDF is

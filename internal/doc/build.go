@@ -56,7 +56,7 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 
 	if n.Style != "" {
 		if o.style = typeset.StyleByName(n.Style); o.style == nil {
-			warnf("there is no style %q; using the usual look", n.Style)
+			warnf("there is no style %q (there are %s); using the usual look", n.Style, typeset.StyleNames())
 		}
 	}
 

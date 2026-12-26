@@ -93,7 +93,7 @@ function Pandoc(doc)
   local booklet = stringify(doc.meta.plbooklet or "") == "true"
 
   doc = doc:walk({ Table = alignNumbers })
-  if style == "C" then
+  if style == "manual" then
     doc = doc:walk({ Table = function(t) return ruled(t, "longtable", true) end })
   end
   doc = doc:walk({ HorizontalRule = function() return raw("\\plrule") end })
@@ -105,7 +105,7 @@ function Pandoc(doc)
 
   local out, numbers, boxed, paragraph, columns = pandoc.List(), {}, false, 0, false
   local callout = 0 -- how deep in callouts, whose paragraphs have no number
-  local twoColumns = style == "D" and not booklet
+  local twoColumns = style == "journal" and not booklet
   local function openColumns()
     if twoColumns and not columns then out:insert(raw("\\begin{multicols}{2}")); columns = true end
   end
@@ -135,7 +135,7 @@ function Pandoc(doc)
   end
   if #notes > 0 then doc.blocks:insert(pandoc.Para(notes)) end
 
-  if style == "A" then dropCap(doc.blocks) end
+  if style == "book" then dropCap(doc.blocks) end
 
   for _, b in ipairs(doc.blocks) do
     local isTitle = b.t == "RawBlock" and b.text:find("\\pltitle{", 1, true)
@@ -157,8 +157,8 @@ function Pandoc(doc)
       local level = b.level - top + 1
       local text = latex(b.content)
       -- A heading is not left alone at the foot of a page.
-      if style ~= "D" then out:insert(raw("\\Needspace{5\\baselineskip}")) end
-      if style == "C" then
+      if style ~= "journal" then out:insert(raw("\\Needspace{5\\baselineskip}")) end
+      if style == "manual" then
         numbers[level] = (numbers[level] or 0) + 1
         for i = level + 1, 6 do numbers[i] = nil end
         local n = {}
@@ -175,12 +175,12 @@ function Pandoc(doc)
         openColumns()
         out:insert(raw("\\plhead{" .. level .. "}{" .. text .. "}"))
       end
-    elseif style == "D" and b.t == "Table" then
+    elseif style == "journal" and b.t == "Table" then
       closeColumns() -- a table spans the page
       out:insert(b)
     else
       openColumns()
-      if style == "D" and b.t == "Para" then
+      if style == "journal" and b.t == "Para" then
         if #b.content == 1 and b.content[1].t == "Math" and b.content[1].mathtype == "DisplayMath" then
           b = raw("\\begin{equation}" .. b.content[1].text .. "\\end{equation}")
         elseif b.content[1].t ~= "Image" then
@@ -200,7 +200,7 @@ function Pandoc(doc)
   if boxed then out:insert(raw("\\end{plsection}")) end
 
   -- Wide tables and pictures of the margin style span both columns.
-  if style == "B" and not booklet then
+  if style == "margin" and not booklet then
     out = pandoc.Blocks(out):walk({
       Table = function(t)
         return { raw("\\begingroup\\addtolength{\\linewidth}{54mm}\\setlength{\\LTleft}{0pt}\\setlength{\\LTright}{-54mm}"), t, raw("\\endgroup") }

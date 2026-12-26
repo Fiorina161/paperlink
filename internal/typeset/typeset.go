@@ -165,7 +165,7 @@ func Render(o Options) ([]byte, error) {
 			return nil, err
 		}
 		args = append(args, "--lua-filter="+filter, "--highlight-style=monochrome",
-			"-M", "plstyle="+o.Style.Letter, "-M", fmt.Sprintf("plbooklet=%t", o.Booklet),
+			"-M", "plstyle="+o.Style.Name, "-M", fmt.Sprintf("plbooklet=%t", o.Booklet),
 			"-V", fmt.Sprintf("fontsize=%dpt", look.size),
 			"-V", "geometry="+look.geometry(o.PaperW, o.PaperH, o.Booklet))
 	}

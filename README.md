@@ -22,7 +22,7 @@ description: Garage visit, invoice  # subtitle on the cover
 id: "26-0042"                       # names the note in the page stamps
 date: 2026-12-10                    # else the date the file was created
 source: Garage Dupuis               # who or where it comes from, on the cover
-style: C                            # the look of the text, see Styles
+style: manual                       # the look of the text, see Styles
 wrap: false                         # keep the line breaks as typed
 ---
 ```
@@ -97,36 +97,6 @@ it as the large line of the cover), `description` (the subtitle there), `date`
 (else the date the file was created) and `source` (who or
 where it comes from, such as the web address a clipper saved). All are optional.
 
-**Line breaks.** A single line break in a note is normally a space, as usual in
-Markdown. With `wrap: false` every line break is kept, in the note and in attached
-Markdown.
-
-## Styles
-
-`style` changes the look of the typeset text: the note and attached Markdown. The
-cover, the page stamps and other files are not affected. Without it, the text is set
-in the usual serif at your `fontsize`; a styled text has the size of its style.
-
-| `style` | Or | Look | Font |
-| --- | --- | --- | --- |
-| `A` | `book` | Justified, indented, centred italic title, drop capital | EB Garamond |
-| `B` | `margin` | Footnotes beside their line, in a wide right margin | Spectral Light |
-| `C` | `manual` | Numbered sections in boxes, full table grids, heavy warnings | IBM Plex Sans and Mono |
-| `D` | `journal` | Two columns, running head, numbered paragraphs and equations | Old Standard |
-| `E` | `swiss` | Very large title, section labels in a left column | Inter |
-| `F` | `typewriter` | Underlined headings, dashed rules | Courier Prime |
-| `G` | `quiet` | Narrow column, airy lines, title down the right edge | Shippori Mincho |
-| `H` | `zine` | Tilted black headline bars | Anton and Special Elite |
-
-A styled text opens with its title: the `title` property, else a `# heading` on its
-first line, else the name of the note. In a booklet every style has one column and
-narrow margins, and margin notes become footnotes.
-
-The fonts of A to E come with a full TeX installation. Courier Prime, Shippori
-Mincho, Anton and Special Elite must be installed; on macOS:
-`brew install --cask font-courier-prime font-shippori-mincho font-anton font-special-elite`.
-A missing font is replaced, with a warning.
-
 **Files** come after the note, which is the first document (a note without text of its
 own is left out, and only its files are printed): those listed in `files`, in order, or every file in
 the note's folder with `files: all` (the note itself, hidden files and `paperlink.yaml` excepted, in
@@ -144,6 +114,74 @@ name order; folders are not entered). Names are relative to the note's folder.
 
 In a booklet, pages of other documents are shrunk to the half page, and paperlink
 warns when that makes them much smaller. Use `print: page` for scans.
+
+## Line breaks: `wrap`
+
+In Markdown a single line break is a space: lines typed one under the other are
+joined into one paragraph, and a blank line starts a new one. That is what happens
+when `wrap` is absent or `true`. With `wrap: false`, every line break is printed as
+typed, which suits addresses, poems and lists written without bullets.
+
+| In the note | `wrap: true` | `wrap: false` |
+| --- | --- | --- |
+| `12 Harbour Road`<br>`Old Town` | 12 Harbour Road Old Town | 12 Harbour Road<br>Old Town |
+
+`wrap` applies to the note and to attached Markdown. Code blocks always keep their
+line breaks.
+
+## Styles: `style`
+
+`style` gives the typeset text one of eight looks, for the note and for attached
+Markdown. The cover, the page stamps and other files do not change. Without `style`
+the text is set in the usual serif at your `fontsize`; a styled text has the size
+that belongs to its style.
+
+```yaml
+---
+print: page
+style: book
+---
+```
+
+| `style` | Suits | Look | Size |
+| --- | --- | --- | --- |
+| `book` | Stories, essays | Justified and indented, centred italic title, spaced capitals, drop capital | 12 pt |
+| `margin` | Mixed text | Footnotes beside their line in a wide right margin | 13 pt |
+| `manual` | Technical text | Numbered sections in boxes, full table grids, heavy boxes for warnings | 12 pt |
+| `journal` | Dense technical text | Two justified columns, running head, numbered paragraphs and equations | 13 pt |
+| `swiss` | Reports, overviews | Very large title over a heavy rule, section labels in a left column | 12 pt |
+| `typewriter` | Drafts, memos | Underlined headings, dashed rules | 12 pt |
+| `quiet` | Short literary pieces | Narrow column, airy lines, title down the right edge | 12 pt |
+| `zine` | For fun | Tilted black bars behind the headlines | 12 pt |
+
+A styled text opens with its title: the `title` property, else a `# heading` on its
+first line, else the name of the note. In `quiet`, a title of more than 34
+characters is set across the page instead of down its edge. In a booklet every
+style has one column and narrow margins, and margin notes become footnotes.
+
+**Warnings.** A `> [!warning]`, `[!caution]`, `[!danger]` or `[!attention]` callout
+gets a heavier frame in `manual`.
+
+**Fonts.** Each style takes the first of these that your computer has, so it works
+without installing anything. The first name is the font the style was designed
+with; the others are look-alikes, the last of which comes with TeX.
+
+| `style` | Fonts, best first |
+| --- | --- |
+| `book` | EB Garamond, Garamond, Hoefler Text, Baskerville, TeX Gyre Pagella |
+| `margin` | Spectral Light, Charter, Cambria, TeX Gyre Schola |
+| `manual` | IBM Plex Sans, Helvetica Neue, Segoe UI, Arial, TeX Gyre Heros |
+| `journal` | Old Standard, Century Schoolbook, TeX Gyre Schola |
+| `swiss` | Inter, Helvetica Neue, Arial, TeX Gyre Heros |
+| `typewriter` | Courier Prime, Courier New, TeX Gyre Cursor |
+| `quiet` | Shippori Mincho, Hiragino Mincho, Yu Mincho, Noto Serif CJK, TeX Gyre Termes |
+| `zine` | Special Elite, American Typewriter, Courier New, TeX Gyre Cursor; headlines in Anton, Impact or TeX Gyre Heros Condensed |
+
+A full TeX installation brings EB Garamond, Spectral, IBM Plex, Old Standard and
+Inter. The others can be added for the exact look; on macOS:
+`brew install --cask font-courier-prime font-shippori-mincho font-anton font-special-elite`.
+The designs are described in [DESIGN.md](DESIGN.md), with samples in
+[style-reference.pdf](style-reference.pdf).
 
 Stamps read `Name · p. 2/5`, counting the cover and any blank page.
 

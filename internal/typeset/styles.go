@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -28,9 +29,11 @@ func texFace(stem, ext string, suffix ...string) face {
 
 // Style is one of the looks a note can ask for with its style property.
 type Style struct {
-	Letter string
-	name   string
-	text   []face // the first that is there wins
+	Name string
+	// The fonts, best first: the one the style is designed with, then look-alikes
+	// that come with macOS or Windows, then one that comes with TeX. The first
+	// that is there wins.
+	text   []face
 	mono   []face // nil for the usual code font
 	head   []face // headline font, or nil
 	size   int    // body size in points
@@ -43,48 +46,71 @@ type Style struct {
 // the bottom for the page stamp.
 const bookletMargin = 0.6
 
-var (
-	garamond  = texFace("EBGaramond", ".otf")
-	spectral  = texFace("Spectral", ".ttf", "Light", "LightItalic", "SemiBold", "SemiBoldItalic")
-	plexSans  = texFace("IBMPlexSans", ".otf")
-	plexMono  = texFace("IBMPlexMono", ".otf")
-	oldStd    = texFace("OldStandard", ".otf")
-	inter     = texFace("Inter", ".otf")
-	gyreMono  = texFace("texgyrecursor", ".otf", "regular", "italic", "bold", "bolditalic")
-	gyreSerif = texFace("texgyretermes", ".otf", "regular", "italic", "bold", "bolditalic")
-)
-
-func installed(family string) face { return face{family: family} }
-
-var styles = []*Style{
-	{Letter: "A", name: "book", text: []face{garamond, installed("EB Garamond")}, size: 12, spread: 1.13,
-		margins: [4]float64{1, 1.75, 0.85, 1.35}},
-	{Letter: "B", name: "margin", text: []face{spectral, installed("Spectral")}, size: 13, spread: 1.15,
-		margins: [4]float64{1, 2.75, 0.9, 0.75}},
-	{Letter: "C", name: "manual", text: []face{plexSans, installed("IBM Plex Sans")}, mono: []face{plexMono, installed("IBM Plex Mono")},
-		size: 12, spread: 1.13, margins: [4]float64{0.9, 0.85, 0.85, 0.85}},
-	{Letter: "D", name: "journal", text: []face{oldStd, installed("Old Standard TT")}, size: 13, spread: 1.12,
-		margins: [4]float64{1, 0.8, 0.85, 0.8}},
-	{Letter: "E", name: "swiss", text: []face{inter, installed("Inter")}, size: 12, spread: 1.15,
-		margins: [4]float64{0.8, 0.7, 0.85, 2.55}},
-	{Letter: "F", name: "typewriter", text: []face{installed("Courier Prime"), gyreMono}, mono: []face{installed("Courier Prime"), gyreMono},
-		size: 12, spread: 1.15, margins: [4]float64{1, 1, 1, 1}},
-	{Letter: "G", name: "quiet", text: []face{installed("Shippori Mincho"), gyreSerif}, size: 12, spread: 1.55,
-		margins: [4]float64{1.6, 2.6, 1.2, 1.15}},
-	{Letter: "H", name: "zine", text: []face{installed("Special Elite"), gyreMono}, head: []face{installed("Anton"), installed("Impact"), inter},
-		size: 12, spread: 1.15, margins: [4]float64{0.8, 0.8, 0.85, 0.8}},
+// The suffixes of the TeX Gyre fonts are in lower case.
+func gyreFace(name string) face {
+	return texFace("texgyre"+name, ".otf", "regular", "italic", "bold", "bolditalic")
 }
 
-// StyleByName returns the style for a letter from A to H or for its name, such
-// as "book" or "swiss", or nil.
+func installed(families ...string) []face {
+	var faces []face
+	for _, f := range families {
+		faces = append(faces, face{family: f})
+	}
+	return faces
+}
+
+// chain is the font of TeX, if any, then installed families, then TeX fallbacks.
+func chain(first []face, families []face, last ...face) []face {
+	return slices.Concat(first, families, last)
+}
+
+var styles = []*Style{
+	{Name: "book", size: 12, spread: 1.13, margins: [4]float64{1, 1.75, 0.85, 1.35},
+		text: chain([]face{texFace("EBGaramond", ".otf")},
+			installed("EB Garamond", "Garamond", "Hoefler Text", "Baskerville"), gyreFace("pagella"))},
+	{Name: "margin", size: 13, spread: 1.15, margins: [4]float64{1, 2.75, 0.9, 0.75},
+		text: chain([]face{texFace("Spectral", ".ttf", "Light", "LightItalic", "SemiBold", "SemiBoldItalic")},
+			installed("Spectral", "Charter", "Cambria"), gyreFace("schola"))},
+	{Name: "manual", size: 12, spread: 1.13, margins: [4]float64{0.9, 0.85, 0.85, 0.85},
+		text: chain([]face{texFace("IBMPlexSans", ".otf")},
+			installed("IBM Plex Sans", "Helvetica Neue", "Segoe UI", "Arial"), gyreFace("heros")),
+		mono: chain([]face{texFace("IBMPlexMono", ".otf")},
+			installed("IBM Plex Mono", "Menlo", "Consolas", "DejaVu Sans Mono"), gyreFace("cursor"))},
+	{Name: "journal", size: 13, spread: 1.12, margins: [4]float64{1, 0.8, 0.85, 0.8},
+		text: chain([]face{texFace("OldStandard", ".otf")},
+			installed("Old Standard TT", "Century Schoolbook"), gyreFace("schola"))},
+	{Name: "swiss", size: 12, spread: 1.15, margins: [4]float64{0.8, 0.7, 0.85, 2.55},
+		text: chain([]face{texFace("Inter", ".otf")},
+			installed("Inter", "Helvetica Neue", "Arial"), gyreFace("heros"))},
+	{Name: "typewriter", size: 12, spread: 1.15, margins: [4]float64{1, 1, 1, 1},
+		text: chain(nil, installed("Courier Prime", "Courier New"), gyreFace("cursor")),
+		mono: chain(nil, installed("Courier Prime", "Courier New"), gyreFace("cursor"))},
+	{Name: "quiet", size: 12, spread: 1.55, margins: [4]float64{1.6, 2.6, 1.2, 1.15},
+		text: chain(nil, installed("Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP"), gyreFace("termes"))},
+	{Name: "zine", size: 12, spread: 1.15, margins: [4]float64{0.8, 0.8, 0.85, 0.8},
+		text: chain(nil, installed("Special Elite", "American Typewriter", "Courier New"), gyreFace("cursor")),
+		head: chain(nil, installed("Anton", "Impact"),
+			texFace("texgyreheroscn", ".otf", "bold", "bolditalic", "bold", "bolditalic"))},
+}
+
+// StyleByName returns the style of that name, or nil.
 func StyleByName(s string) *Style {
-	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.TrimSpace(s)
 	for _, st := range styles {
-		if s == strings.ToLower(st.Letter) || s == st.name {
+		if strings.EqualFold(s, st.Name) {
 			return st
 		}
 	}
 	return nil
+}
+
+// StyleNames lists the names of the styles.
+func StyleNames() string {
+	names := make([]string, len(styles))
+	for i, s := range styles {
+		names[i] = s.Name
+	}
+	return strings.Join(names, ", ")
 }
 
 // look is a style with the fonts found on this machine.
@@ -136,13 +162,9 @@ func (s *Style) resolve(have map[string]bool, usualText, usualMono string, warnf
 			return
 		}
 		f, path, ok := find(faces, have)
-		wanted := faces[0].family
 		if !ok {
-			warnf("style %s: no font like %s is installed; using the usual one", s.Letter, wanted)
+			warnf("style %s: none of its fonts is installed; using the usual one", s.Name)
 			return
-		}
-		if f.family != wanted && f.family != faces[len(faces)-1].family || strings.HasPrefix(f.stem, "texgyre") {
-			warnf("style %s: %s is not installed; using %s", s.Letter, wanted, f.family)
 		}
 		if name != nil {
 			*name = f.family
@@ -154,7 +176,17 @@ func (s *Style) resolve(have map[string]bool, usualText, usualMono string, warnf
 				*covered = fontCoverage(f.family)
 			}
 		}
-		l.fonts += command + f.fontspec() + "\n"
+		spec := f.fontspec()
+		if s.head != nil && command == `\newfontfamily\plheadfont` {
+			// pandoc would shrink a headline font, with its tall small letters,
+			// to the x-height of the text.
+			if rest, ok := strings.CutSuffix(spec, "]"); ok {
+				spec = rest + ", Scale=1]"
+			} else {
+				spec += "[Scale=1]"
+			}
+		}
+		l.fonts += command + spec + "\n"
 	}
 	pick(`\setmainfont`, s.text, &l.name, &l.covered)
 	pick(`\setmonofont`, s.mono, &l.monoName, &l.monoCovered)
@@ -178,10 +210,10 @@ func (s *Style) geometry(w, h float64, booklet bool) string {
 	g := fmt.Sprintf("paperwidth=%.2fmm,paperheight=%.2fmm,top=%.2fmm,right=%.2fmm,bottom=%.2fmm,left=%.2fmm",
 		w, h, m[0]*inch, m[1]*inch, m[2]*inch, m[3]*inch)
 	if !booklet {
-		switch s.Letter {
-		case "B": // the notes column
+		switch s.Name {
+		case "margin": // the notes column
 			g += ",marginparwidth=48mm,marginparsep=6mm"
-		case "E": // the section labels, left of the text
+		case "swiss": // the section labels, left of the text
 			g += ",marginparwidth=40mm,marginparsep=6mm"
 		}
 	}
@@ -206,11 +238,11 @@ func (l *look) header(booklet bool) string {
 	b.WriteString("\n" + l.fonts)
 	fmt.Fprintf(&b, "\\linespread{%.2f}\\selectfont\n", l.spread)
 	b.WriteString(commonStyle)
-	b.WriteString(styleHeaders[l.Letter])
+	b.WriteString(styleHeaders[l.Name])
 	if booklet {
-		b.WriteString(bookletHeaders[l.Letter])
+		b.WriteString(bookletHeaders[l.Name])
 	} else {
-		b.WriteString(pageHeaders[l.Letter])
+		b.WriteString(pageHeaders[l.Name])
 	}
 	return b.String()
 }
@@ -236,15 +268,15 @@ const ragged = `\AtBeginDocument{\raggedright\setlength{\parskip}{0.6\baselinesk
 // styleHeaders define, for each style, \pltitle, the headings (\plhead with a
 // level and a text) and what else sets it apart.
 var styleHeaders = map[string]string{
-	"A": indented + `\usepackage{lettrine}
+	"book": indented + `\usepackage{lettrine}
 \newcommand{\pltitle}[1]{\begin{center}\itshape\fontsize{25}{30}\selectfont #1\end{center}\vspace{1.5\baselineskip}}
 \newcommand{\plhead}[2]{\par\addvspace{1.6\baselineskip}{\centering\ifnum#1=1\addfontfeature{LetterSpace=10}\MakeUppercase{#2}\else\itshape #2\fi\par}\nopagebreak\vspace{0.6\baselineskip}}
 `,
-	"B": ragged + `\usepackage{marginnote}
+	"margin": ragged + `\usepackage{marginnote}
 \newcommand{\pltitle}[1]{{\fontsize{28}{32}\selectfont #1\par}\vspace{1.5\baselineskip}}
 \newcommand{\plhead}[2]{\par\addvspace{1.4\baselineskip}{\itshape\ifnum#1=1\Large\else\large\fi #2\par}\nopagebreak\vspace{0.3\baselineskip}}
 `,
-	"C": ragged + `\usepackage{tcolorbox}\tcbuselibrary{breakable}
+	"manual": ragged + `\usepackage{tcolorbox}\tcbuselibrary{breakable}
 \newcommand{\pltitle}[1]{{\bfseries\fontsize{22}{26}\selectfont\MakeUppercase{#1}\par}\vspace{1mm}\noindent\rule{\linewidth}{2.5pt}\par}
 \newtcolorbox{plsection}[1]{breakable, colback=white, colframe=black, colbacktitle=plgray, coltitle=black,
   fonttitle=\ttfamily\bfseries, title={#1}, boxrule=0.6pt, titlerule=0.6pt, arc=0pt, left=3mm, right=3mm,
@@ -253,17 +285,17 @@ var styleHeaders = map[string]string{
 \AtBeginDocument{\ifdefined\plwarning\tcbset{}\renewtcolorbox{plwarning}{breakable, colback=white, colframe=black,
   boxrule=2pt, arc=0pt, left=3mm, right=3mm, before upper={\setlength{\parskip}{0.6\baselineskip}}}\fi}
 `,
-	"D": indented + `\usepackage{multicol}\usepackage{fancyhdr}\usepackage{amsmath}
+	"journal": indented + `\usepackage{multicol}\usepackage{fancyhdr}\usepackage{amsmath}
 \setlength{\columnseprule}{0.75pt}\setlength{\columnsep}{7mm}
 \newcommand{\pltitle}[1]{\markright{#1}\begin{center}\bfseries\itshape\fontsize{20}{24}\selectfont #1\par\vspace{2mm}\rule{18mm}{1.5pt}\end{center}}
 \newcommand{\plhead}[2]{\par\addvspace{\baselineskip}{\centering\scshape #2\par}\nopagebreak\vspace{0.4\baselineskip}}
 \pagestyle{fancy}\fancyhf{}\fancyhead[C]{\small\scshape\nouppercase{\rightmark}}
 \renewcommand{\headrulewidth}{0.75pt}
 `,
-	"E": ragged + `\usepackage{marginnote}
+	"swiss": ragged + `\usepackage{marginnote}
 \newcommand{\plhead}[2]{\par\addvspace{1.4\baselineskip}\plsidelabel{#1}{#2}}
 `,
-	"F": ragged + `\usepackage[normalem]{ulem}
+	"typewriter": ragged + `\usepackage[normalem]{ulem}
 \newcommand{\pldashes}{\hbox to \linewidth{\cleaders\hbox to 0.6em{\hss-\hss}\hfill}}
 \renewcommand{\plrule}{\par\noindent\pldashes\par}
 \renewcommand{\toprule}{\noalign{\pldashes}}
@@ -272,11 +304,13 @@ var styleHeaders = map[string]string{
 \newcommand{\pltitle}[1]{{\uline{#1}\par}\plrule\vspace{\baselineskip}}
 \newcommand{\plhead}[2]{\par\addvspace{\baselineskip}{\ifnum#1=1\uline{\MakeUppercase{#2}}\else\uline{#2}\fi\par}\nopagebreak}
 `,
-	"G": `\AtBeginDocument{\raggedright\setlength{\parskip}{\baselineskip}}
+	"quiet": `\AtBeginDocument{\raggedright\setlength{\parskip}{\baselineskip}}
 \usepackage{eso-pic}\usepackage{graphicx}
 \newcommand{\plhead}[2]{\par\addvspace{\baselineskip}{\addfontfeature{LetterSpace=8}#2\par}\nopagebreak}
 `,
-	"H": ragged + `\usepackage{graphicx}
+	"zine": ragged + `\usepackage{graphicx}
+% The maths would be shrunk to the letters of the typewriter font.
+\AtBeginDocument{\ifdefined\setmathfont\setmathfont{latinmodern-math.otf}[Scale=1]\fi}
 \newcommand{\pltilt}[3]{\par\noindent\rotatebox{#1}{\colorbox{black}{\parbox{0.86\linewidth}{\color{white}\plheadfont\raggedright\vspace{2mm}\fontsize{#2}{#2}\selectfont\MakeUppercase{#3}\vspace{2mm}}}}\par}
 \newcommand{\pltitle}[1]{\pltilt{2}{40}{#1}\vspace{1.5\baselineskip}}
 \newcommand{\plhead}[2]{\par\addvspace{\baselineskip}\pltilt{-1}{18}{#2}\nopagebreak}
@@ -286,25 +320,25 @@ var styleHeaders = map[string]string{
 // pageHeaders are what only full pages have: margin and label columns.
 var pageHeaders = map[string]string{
 	// Footnotes become notes beside their line.
-	"B": `\newcounter{plnote}
+	"margin": `\newcounter{plnote}
 \renewcommand{\footnote}[1]{\stepcounter{plnote}\textsuperscript{\theplnote}\marginnote{\footnotesize\raggedright\textsuperscript{\theplnote}#1}}
 `,
-	"E": `\reversemarginpar
+	"swiss": `\reversemarginpar
 \newcommand{\pltitle}[1]{\begin{addmargin*}[-47mm]{0pt}{\bfseries\ifpllong\fontsize{32}{36}\else\fontsize{52}{54}\fi\selectfont\raggedright #1\par}\vspace{6mm}\noindent\rule{\linewidth}{4pt}\end{addmargin*}\vspace{\baselineskip}}
 \newcounter{pllabel}
 \newcommand{\plsidelabel}[2]{\ifnum#1=1\stepcounter{pllabel}\leavevmode\marginnote{\small\bfseries\raggedright\ifnum\value{pllabel}<10 0\fi\thepllabel\ #2}\ignorespaces\else{\bfseries #2\par}\nopagebreak\fi}
 `,
-	"G": `\newcommand{\plvertical}[1]{\rotatebox{-90}{\fontsize{24}{24}\selectfont\addfontfeature{LetterSpace=30}#1}}
+	"quiet": `\newcommand{\plvertical}[1]{\rotatebox{-90}{\fontsize{24}{24}\selectfont\addfontfeature{LetterSpace=30}#1}}
 \newcommand{\pltitle}[1]{\ifpllong{\fontsize{20}{26}\selectfont\addfontfeature{LetterSpace=8}#1\par}\vspace{2\baselineskip}\else\AddToShipoutPictureFG*{\AtPageUpperLeft{\put(\LenToUnit{\dimexpr\paperwidth-22mm\relax},\LenToUnit{-20mm}){\plvertical{#1}}}}\null\fi}
 `,
 }
 
 // bookletHeaders replace the columns on the small pages of a booklet.
 var bookletHeaders = map[string]string{
-	"E": `\newcommand{\pltitle}[1]{{\bfseries\fontsize{34}{36}\selectfont\raggedright #1\par}\vspace{3mm}\noindent\rule{\linewidth}{3pt}\par\vspace{\baselineskip}}
+	"swiss": `\newcommand{\pltitle}[1]{{\bfseries\fontsize{34}{36}\selectfont\raggedright #1\par}\vspace{3mm}\noindent\rule{\linewidth}{3pt}\par\vspace{\baselineskip}}
 \newcounter{pllabel}
 \newcommand{\plsidelabel}[2]{\ifnum#1=1\stepcounter{pllabel}{\bfseries\ifnum\value{pllabel}<10 0\fi\thepllabel\ #2\par}\else{\bfseries #2\par}\fi\nopagebreak}
 `,
-	"G": `\newcommand{\pltitle}[1]{{\fontsize{20}{24}\selectfont\addfontfeature{LetterSpace=8}#1\par}\vspace{2\baselineskip}}
+	"quiet": `\newcommand{\pltitle}[1]{{\fontsize{20}{24}\selectfont\addfontfeature{LetterSpace=8}#1\par}\vspace{2\baselineskip}}
 `,
 }
