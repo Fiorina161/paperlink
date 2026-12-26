@@ -22,6 +22,8 @@ description: Garage visit, invoice  # subtitle on the cover
 id: "26-0042"                       # names the note in the page stamps
 date: 2026-12-10                    # else the date the file was created
 source: Garage Dupuis               # who or where it comes from, on the cover
+style: C                            # the look of the text, see Styles
+wrap: false                         # keep the line breaks as typed
 ---
 ```
 
@@ -94,6 +96,36 @@ another installed font; colour emoji cannot be printed. LaTeX commands are not i
 it as the large line of the cover), `description` (the subtitle there), `date`
 (else the date the file was created) and `source` (who or
 where it comes from, such as the web address a clipper saved). All are optional.
+
+**Line breaks.** A single line break in a note is normally a space, as usual in
+Markdown. With `wrap: false` every line break is kept, in the note and in attached
+Markdown.
+
+## Styles
+
+`style` changes the look of the typeset text: the note and attached Markdown. The
+cover, the page stamps and other files are not affected. Without it, the text is set
+in the usual serif at your `fontsize`; a styled text has the size of its style.
+
+| `style` | Or | Look | Font |
+| --- | --- | --- | --- |
+| `A` | `book` | Justified, indented, centred italic title, drop capital | EB Garamond |
+| `B` | `margin` | Footnotes beside their line, in a wide right margin | Spectral Light |
+| `C` | `manual` | Numbered sections in boxes, full table grids, heavy warnings | IBM Plex Sans and Mono |
+| `D` | `journal` | Two columns, running head, numbered paragraphs and equations | Old Standard |
+| `E` | `swiss` | Very large title, section labels in a left column | Inter |
+| `F` | `typewriter` | Underlined headings, dashed rules | Courier Prime |
+| `G` | `quiet` | Narrow column, airy lines, title down the right edge | Shippori Mincho |
+| `H` | `zine` | Tilted black headline bars | Anton and Special Elite |
+
+A styled text opens with its title: the `title` property, else a `# heading` on its
+first line, else the name of the note. In a booklet every style has one column and
+narrow margins, and margin notes become footnotes.
+
+The fonts of A to E come with a full TeX installation. Courier Prime, Shippori
+Mincho, Anton and Special Elite must be installed; on macOS:
+`brew install --cask font-courier-prime font-shippori-mincho font-anton font-special-elite`.
+A missing font is replaced, with a warning.
 
 **Files** come after the note, which is the first document (a note without text of its
 own is left out, and only its files are printed): those listed in `files`, in order, or every file in

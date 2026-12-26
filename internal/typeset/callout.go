@@ -2,6 +2,7 @@ package typeset
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -12,6 +13,9 @@ var reCallout = regexp.MustCompile(`^([ \t]*(?:>[ \t]?)*?[ \t]*)>[ \t]*\[!([A-Za
 const (
 	calloutBegin = `\begin{plcallout}`
 	calloutEnd   = `\end{plcallout}`
+	// A warning is a callout that a style may draw with more weight.
+	warningBegin = `\begin{plwarning}`
+	warningEnd   = `\end{plwarning}`
 )
 
 // calloutHeader defines the box of a callout: a plain frame that may continue
@@ -20,6 +24,8 @@ const calloutHeader = `
 \usepackage{tcolorbox}
 \tcbuselibrary{breakable}
 \newtcolorbox{plcallout}{breakable, colback=white, colframe=black, boxrule=0.5pt, arc=0pt,
+  left=3mm, right=3mm, top=2mm, bottom=2mm, before upper={\setlength{\parskip}{0.6\baselineskip}}}
+\newtcolorbox{plwarning}{breakable, colback=white, colframe=black, boxrule=0.5pt, arc=0pt,
   left=3mm, right=3mm, top=2mm, bottom=2mm, before upper={\setlength{\parskip}{0.6\baselineskip}}}
 `
 
@@ -51,9 +57,13 @@ func callouts(lines []string) []string {
 		}
 		// The whole title is bold, so bold marks inside it would undo that.
 		title = strings.ReplaceAll(strings.ReplaceAll(title, "**", ""), "__", "")
-		block := []string{"", "```{=latex}", calloutBegin, "```", "", "**" + title + "**", ""}
+		begin, end := calloutBegin, calloutEnd
+		if slices.Contains([]string{"warning", "caution", "danger", "attention"}, strings.ToLower(m[2])) {
+			begin, end = warningBegin, warningEnd
+		}
+		block := []string{"", "```{=latex}", begin, "```", "", "**" + title + "**", ""}
 		block = append(block, callouts(body)...)
-		block = append(block, "", "```{=latex}", calloutEnd, "```", "")
+		block = append(block, "", "```{=latex}", end, "```", "")
 		// The box stays inside the list item or quote that holds the callout.
 		for _, l := range block {
 			out = append(out, prefix+l)

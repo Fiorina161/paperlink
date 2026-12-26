@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -216,5 +217,19 @@ func TestWithin(t *testing.T) {
 	}
 	if Within(root, t.TempDir()) || Within(root, filepath.Join(root, "..")) {
 		t.Error("a path outside is inside")
+	}
+}
+
+func TestWrapAndStyle(t *testing.T) {
+	for text, want := range map[string]string{
+		"body":                                   "true  0",
+		"---\nwrap: false\nstyle: B\n---\n":      "false B 0",
+		"---\nwrap: No\nstyle: \"swiss\"\n---\n": "false swiss 0",
+		"---\nwrap: maybe\n---\n":                "true  1",
+	} {
+		n := ParseNote("/v/n.md", []byte(text))
+		if got := fmt.Sprint(n.Wrap, " ", n.Style, " ", len(n.Warnings)); got != want {
+			t.Errorf("%q: %s, want %s", text, got, want)
+		}
 	}
 }

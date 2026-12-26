@@ -4,6 +4,7 @@
 package typeset
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -47,6 +48,10 @@ type Options struct {
 	Bottom   float64
 	FontSize int // points, 9 to 12
 	Warnf    func(format string, args ...any)
+
+	KeepBreaks bool   // a line break in the text is a line break on paper
+	Style      *Style // the look, or nil for the usual one
+	Booklet    bool   // the pages are those of a booklet
 }
 
 // Available reports whether pandoc and XeLaTeX are installed.
@@ -92,23 +97,40 @@ func Render(o Options) ([]byte, error) {
 	}
 	hdr := filepath.Join(td, "header.tex")
 	extra := header
+	var look *look
+	if o.Style != nil {
+		look = o.Style.resolve(have, text, mono, o.Warnf)
+		text, mono = cmp.Or(look.name, text), cmp.Or(look.monoName, mono)
+	}
 	src := renderMermaid(tidy.Replace(o.Text), td, text, o.Warnf)
 	src = norm.NFC.String(demath(src))
 	src = obsidian(src)
 	src = processImages(src, o.Dir, td, o.Res, o.Warnf)
-	if strings.Contains(src, calloutBegin) {
+	if strings.Contains(src, calloutBegin) || strings.Contains(src, warningBegin) {
 		extra += calloutHeader
 	}
 	// Code blocks with characters the code font lacks (box drawing...) use a fallback monospace.
 	covered := fontCoverage(mono)
+	if look != nil && look.monoCovered != nil {
+		covered = look.monoCovered
+	}
 	if miss := missingInCode(src, covered); len(miss) > 0 {
 		if fb := pickFallbackMono(mono, miss, have); fb != "" {
 			src = fallbackBlocks(src, covered)
 			extra += `\newfontfamily\fallbackmono{` + fb + `}[Scale=` + monoScale(fb) + "]\n"
 		}
 	}
-	extra += fallbackChars(o.Title+src, fontCoverage(text), have, fontCoverage)
-	if o.Title != "" {
+	textCovered := fontCoverage(text)
+	if look != nil && look.covered != nil {
+		textCovered = look.covered
+	}
+	extra += fallbackChars(o.Title+src, textCovered, have, fontCoverage)
+	if look != nil {
+		extra += look.header(o.Booklet)
+		if o.Title != "" {
+			src = styledTitleBlock(o.Title) + src
+		}
+	} else if o.Title != "" {
 		src = titleBlock(o.Title) + src
 	}
 	if err := os.WriteFile(hdr, []byte(extra), 0o644); err != nil {
@@ -119,18 +141,34 @@ func Render(o Options) ([]byte, error) {
 		return nil, err
 	}
 	pages := filepath.Join(td, "pages.pdf")
+	from := "markdown+smart-raw_tex" // a backslash is plain text, as in Obsidian (C:\Users...)
+	if o.KeepBreaks {
+		from += "+hard_line_breaks"
+	}
 	args := []string{input, "-o", pages, "--verbose", "--pdf-engine=xelatex",
-		"-f", "markdown+smart-raw_tex", // a backslash is plain text, as in Obsidian (C:\Users...)
+		"-f", from,
 		"-H", hdr,
 		"--resource-path", o.Dir,
 		"-V", "documentclass=scrartcl",
 		"-V", "classoption=titlepage=false",
-		"-V", fmt.Sprintf("fontsize=%dpt", o.FontSize),
-		"-V", "mainfont=" + text, "-V", "monofont=" + mono,
-		"-V", "monofontoptions=Scale=" + monoScale(mono),
-		"-V", fmt.Sprintf("geometry=paperwidth=%.2fmm,paperheight=%.2fmm,left=%.2fmm,right=%.2fmm,top=%.2fmm,bottom=%.2fmm",
-			o.PaperW, o.PaperH, o.Side, o.Side, o.Top, o.Bottom),
 		"-V", "linkcolor=black", "-V", "urlcolor=black"}
+	if look == nil {
+		args = append(args,
+			"-V", fmt.Sprintf("fontsize=%dpt", o.FontSize),
+			"-V", "mainfont="+text, "-V", "monofont="+mono,
+			"-V", "monofontoptions=Scale="+monoScale(mono),
+			"-V", fmt.Sprintf("geometry=paperwidth=%.2fmm,paperheight=%.2fmm,left=%.2fmm,right=%.2fmm,top=%.2fmm,bottom=%.2fmm",
+				o.PaperW, o.PaperH, o.Side, o.Side, o.Top, o.Bottom))
+	} else {
+		filter := filepath.Join(td, "style.lua")
+		if err := os.WriteFile(filter, styleFilter, 0o644); err != nil {
+			return nil, err
+		}
+		args = append(args, "--lua-filter="+filter, "--syntax-highlighting=monochrome",
+			"-M", "plstyle="+o.Style.Letter, "-M", fmt.Sprintf("plbooklet=%t", o.Booklet),
+			"-V", fmt.Sprintf("fontsize=%dpt", look.size),
+			"-V", "geometry="+look.geometry(o.PaperW, o.PaperH, o.Booklet))
+	}
 	out, err := exec.Command("pandoc", args...).CombinedOutput()
 	if err != nil {
 		return nil, errors.New("pandoc failed:\n" + tail(string(out), 1500))

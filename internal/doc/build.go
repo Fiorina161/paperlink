@@ -1,6 +1,7 @@
 package doc
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -21,6 +22,11 @@ type Options struct {
 	Work     string // scratch folder for LibreOffice
 	Res      *vault.Resolver
 	Warnf    func(format string, args ...any)
+
+	// Set by Build from the properties of the note, for its text and that of
+	// attached Markdown.
+	keepBreaks bool
+	style      *typeset.Style
 }
 
 // manifestItem is a file as listed on the cover sheet.
@@ -45,13 +51,24 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 		lay, multiple = BookletLayout(o.Paper, o.FontSize), 4 // a sheet folded in two
 	}
 	label := n.Label()
+	o.keepBreaks = !n.Wrap
 	warnf := func(format string, args ...any) { o.Warnf("%s: "+format, append([]any{label}, args...)...) }
+
+	if n.Style != "" {
+		if o.style = typeset.StyleByName(n.Style); o.style == nil {
+			warnf("there is no style %q; using the usual look", n.Style)
+		}
+	}
 
 	var items []manifestItem
 	var attachments []attachment
 	// The note is the first document, unless it has no text of its own.
 	if strings.TrimSpace(n.Body) != "" {
-		pdf, err := typesetNote(n.Body, "", n.Dir, o, lay)
+		body, title := n.Body, ""
+		if o.style != nil { // a styled document opens with its title
+			title, body = styledTitle(n)
+		}
+		pdf, err := typesetNote(body, title, n.Dir, o, lay)
 		if err != nil {
 			return nil, 0, fmt.Errorf("the text of the note: %w", err)
 		}
@@ -197,6 +214,7 @@ func typesetNote(text, title, dir string, o Options, lay Layout) ([]byte, error)
 		Text: text, Title: title, Dir: dir, Res: o.Res, Work: o.Work,
 		PaperW: lay.Paper.W, PaperH: lay.Paper.H, Side: lay.Side, Top: lay.Top, Bottom: lay.Bottom,
 		FontSize: int(lay.FontSize + 0.5), Warnf: o.Warnf,
+		KeepBreaks: o.keepBreaks, Style: o.style, Booklet: lay.Centered,
 	})
 }
 
@@ -231,4 +249,18 @@ func listFiles(n vault.Note) ([]attachment, error) {
 		}
 	}
 	return list, nil
+}
+
+// styledTitle returns the title of a styled note and its text without the
+// heading that repeats it: the title property, else a first-level heading that
+// opens the text, else the name of the note.
+func styledTitle(n vault.Note) (title, body string) {
+	first, rest, _ := strings.Cut(strings.TrimLeft(n.Body, "\n"), "\n")
+	if heading, ok := strings.CutPrefix(first, "# "); ok {
+		heading = strings.TrimSpace(heading)
+		if n.Title == "" || strings.EqualFold(n.Title, heading) {
+			return heading, rest
+		}
+	}
+	return cmp.Or(n.Title, n.Name), n.Body
 }

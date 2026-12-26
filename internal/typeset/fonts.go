@@ -67,9 +67,14 @@ func fontCoverage(family string) func(rune) bool {
 	if err != nil {
 		return func(rune) bool { return true } // can't tell; assume covered
 	}
+	return charsetPredicate(string(out))
+}
+
+// charsetPredicate reads a charset as fontconfig writes it.
+func charsetPredicate(out string) func(rune) bool {
 	type span struct{ lo, hi rune }
 	var spans []span
-	for _, tok := range strings.Fields(string(out)) {
+	for _, tok := range strings.Fields(out) {
 		lo, hi, ok := strings.Cut(tok, "-")
 		a, err1 := strconv.ParseInt(strings.TrimSuffix(lo, ":"), 16, 32)
 		if err1 != nil {

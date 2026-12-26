@@ -43,6 +43,8 @@ type Note struct {
 	Print       Format
 	Files       []string // the files property: attachments in the note's folder, in page order
 	All         bool     // files: all, every file of the note's folder
+	Wrap        bool     // the wrap property; false keeps every line break of the text
+	Style       string   // the style property: the look of the typeset text, or ""
 	Body        string   // the text after the properties
 	Digest      string   // SHA-256 of the whole file, in hex
 
@@ -137,6 +139,16 @@ func ParseNote(path string, data []byte) Note {
 	}
 
 	n.Title, n.Description = text("title"), text("description")
+	n.Style = text("style")
+	switch v := strings.ToLower(text("wrap")); v {
+	case "", "true", "yes":
+		n.Wrap = true
+	case "false", "no":
+		n.Wrap = false
+	default:
+		n.Wrap = true
+		n.Warnings = append(n.Warnings, fmt.Sprintf("wrap: %q is not true or false", v))
+	}
 	if d := text("date"); len(d) >= len(DateLayout) {
 		if t, err := time.ParseInLocation(DateLayout, d[:len(DateLayout)], time.Local); err == nil {
 			n.Date = t
