@@ -233,3 +233,15 @@ func TestWrapAndStyle(t *testing.T) {
 		}
 	}
 }
+
+func TestOtherProperties(t *testing.T) {
+	n := ParseNote("/v/n.md", []byte("---\nprint: page\ntitle: T\nrendement: 8 portions\nempty:\nnone: []\nblank: \"\"\ntags: [a, b]\nfiles: *\nami: \"[[Jean Roy|Jean]]\"\nzip: 0042\ncontact:\n  tel: 555\nsource: x\n---\nbody\n"))
+	var got []string
+	for _, p := range n.Properties {
+		got = append(got, fmt.Sprint(p.Name, "=", p.Values, p.List))
+	}
+	want := "Rendement=[8 portions] false; Tags=[a b] true; Ami=[Jean] false; Zip=[0042] false; Contact=[tel: 555] true"
+	if s := strings.Join(got, "; "); s != want {
+		t.Errorf("got %s\nwant %s", s, want)
+	}
+}

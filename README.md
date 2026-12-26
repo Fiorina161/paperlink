@@ -115,6 +115,26 @@ name order; folders are not entered). Names are relative to the note's folder.
 In a booklet, pages of other documents are shrunk to the half page, and paperlink
 warns when that makes them much smaller. Use `print: page` for scans.
 
+## Your own properties
+
+Every other property of a note is printed under its title, followed by a rule:
+all but `print`, `files`, `title`, `description`, `date`, `id`, `source`, `from`,
+`wrap` and `style`, which paperlink uses itself. They keep the order in which they
+are written. Short ones share a line; lists and long values have a line each.
+Empty properties are left out.
+
+```yaml
+rendement: 8 portions
+preparation: 20 min
+cuisson: 2 h
+```
+
+> **Sauce à spaghetti**<br>
+> Rendement: 8 portions · Preparation: 20 min · Cuisson: 2 h
+
+A note that has such properties opens with its title, and is printed even when it
+has no text. Attached Markdown shows its own properties under its file name.
+
 ## Line breaks: `wrap`
 
 In Markdown a single line break is a space: lines typed one under the other are

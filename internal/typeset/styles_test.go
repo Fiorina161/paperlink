@@ -34,7 +34,8 @@ func TestStyles(t *testing.T) {
 			}
 			_, err := Render(Options{Text: text, Title: "A title & 100%", Dir: t.TempDir(), Res: vault.NewResolver(t.TempDir()), Work: t.TempDir(),
 				PaperW: paperW, PaperH: paperH, Side: 15, Top: 12, Bottom: 16, FontSize: 10,
-				Style: s, Booklet: booklet, KeepBreaks: true, Warnf: t.Logf})
+				Style: s, Booklet: booklet, KeepBreaks: true,
+				Properties: []vault.Property{{Name: "Yield_1", Values: []string{"8 & more"}}, {Name: "Url", Values: []string{"https://example.com/a_b#c%20"}}}, Warnf: t.Logf})
 			if err != nil {
 				t.Errorf("style %s, booklet %t: %v", s.Name, booklet, err)
 			}

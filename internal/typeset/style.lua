@@ -138,7 +138,8 @@ function Pandoc(doc)
   if style == "book" then dropCap(doc.blocks) end
 
   for _, b in ipairs(doc.blocks) do
-    local isTitle = b.t == "RawBlock" and b.text:find("\\pltitle{", 1, true)
+    -- The title and the properties under it span the page.
+    local isTitle = b.t == "RawBlock" and (b.text:find("\\pltitle{", 1, true) or b.text:find("% plprops", 1, true))
     if b.t == "RawBlock" then
       if b.text:match("^\\begin{pl[cw]") then callout = callout + 1 end
       if b.text:match("^\\end{pl[cw]") then callout = callout - 1 end

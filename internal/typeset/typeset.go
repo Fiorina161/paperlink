@@ -52,6 +52,8 @@ type Options struct {
 	KeepBreaks bool   // a line break in the text is a line break on paper
 	Style      *Style // the look, or nil for the usual one
 	Booklet    bool   // the pages are those of a booklet
+
+	Properties []vault.Property // printed under the title
 }
 
 // Available reports whether pandoc and XeLaTeX are installed.
@@ -123,6 +125,11 @@ func Render(o Options) ([]byte, error) {
 	textCovered := fontCoverage(text)
 	if look != nil && look.covered != nil {
 		textCovered = look.covered
+	}
+	block := ""
+	if len(o.Properties) > 0 {
+		block = propertyBlock(o.Properties, o.Style)
+		src = block + src
 	}
 	extra += fallbackChars(o.Title+src, textCovered, have, fontCoverage)
 	if look != nil {

@@ -41,12 +41,13 @@ type Note struct {
 	Source      string    // the source property: who or where it comes from
 	Date        time.Time // the date property, else the creation date of the file
 	Print       Format
-	Files       []string // the files property: attachments in the note's folder, in page order
-	All         bool     // files: all, every file of the note's folder
-	Wrap        bool     // the wrap property; false keeps every line break of the text
-	Style       string   // the style property: the look of the typeset text, or ""
-	Body        string   // the text after the properties
-	Digest      string   // SHA-256 of the whole file, in hex
+	Files       []string   // the files property: attachments in the note's folder, in page order
+	All         bool       // files: all, every file of the note's folder
+	Wrap        bool       // the wrap property; false keeps every line break of the text
+	Style       string     // the style property: the look of the typeset text, or ""
+	Body        string     // the text after the properties
+	Properties  []Property // those paperlink does not use, to print under the title
+	Digest      string     // SHA-256 of the whole file, in hex
 
 	Warnings []string // problems found while reading
 }
@@ -98,6 +99,8 @@ func ParseNote(path string, data []byte) Note {
 		if err := yaml.Unmarshal([]byte(front), &fields); err != nil {
 			n.Warnings = append(n.Warnings, "the properties are not valid YAML, so they are ignored")
 			fields = nil
+		} else {
+			n.Properties = otherProperties(front)
 		}
 	}
 	// Scalars are taken as written, so a title such as 2026 or 1e3 is unchanged.

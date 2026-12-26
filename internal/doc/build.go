@@ -27,6 +27,7 @@ type Options struct {
 	// attached Markdown.
 	keepBreaks bool
 	style      *typeset.Style
+	properties []vault.Property // of the document being typeset
 }
 
 // manifestItem is a file as listed on the cover sheet.
@@ -62,13 +63,18 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 
 	var items []manifestItem
 	var attachments []attachment
-	// The note is the first document, unless it has no text of its own.
-	if strings.TrimSpace(n.Body) != "" {
+	// The note is the first document, unless it has neither text nor properties
+	// of its own.
+	if strings.TrimSpace(n.Body) != "" || len(n.Properties) > 0 {
 		body, title := n.Body, ""
-		if o.style != nil { // a styled document opens with its title
-			title, body = styledTitle(n)
+		// A styled document opens with its title, and so does one that has
+		// properties to show under it.
+		if o.style != nil || len(n.Properties) > 0 {
+			title, body = documentTitle(n)
 		}
-		pdf, err := typesetNote(body, title, n.Dir, o, lay)
+		own := o
+		own.properties = n.Properties
+		pdf, err := typesetNote(body, title, n.Dir, own, lay)
 		if err != nil {
 			return nil, 0, fmt.Errorf("the text of the note: %w", err)
 		}
@@ -199,6 +205,7 @@ func convert(path string, o Options, lay Layout) (p *part, err error) {
 		data, err = textPages(data, o.Font, lay)
 	case Markdown:
 		note := vault.ParseNote(path, data)
+		o.properties = note.Properties
 		data, err = typesetNote(note.Body, note.Name, note.Dir, o, lay)
 	}
 	if err != nil {
@@ -215,6 +222,7 @@ func typesetNote(text, title, dir string, o Options, lay Layout) ([]byte, error)
 		PaperW: lay.Paper.W, PaperH: lay.Paper.H, Side: lay.Side, Top: lay.Top, Bottom: lay.Bottom,
 		FontSize: int(lay.FontSize + 0.5), Warnf: o.Warnf,
 		KeepBreaks: o.keepBreaks, Style: o.style, Booklet: lay.Centered,
+		Properties: o.properties,
 	})
 }
 
@@ -251,10 +259,10 @@ func listFiles(n vault.Note) ([]attachment, error) {
 	return list, nil
 }
 
-// styledTitle returns the title of a styled note and its text without the
+// documentTitle returns the title that opens a note and its text without the
 // heading that repeats it: the title property, else a first-level heading that
 // opens the text, else the name of the note.
-func styledTitle(n vault.Note) (title, body string) {
+func documentTitle(n vault.Note) (title, body string) {
 	first, rest, _ := strings.Cut(strings.TrimLeft(n.Body, "\n"), "\n")
 	if heading, ok := strings.CutPrefix(first, "# "); ok {
 		heading = strings.TrimSpace(heading)

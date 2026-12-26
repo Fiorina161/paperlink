@@ -590,7 +590,7 @@ func TestListFilesLeavesOutMedia(t *testing.T) {
 	}
 }
 
-func TestStyledTitle(t *testing.T) {
+func TestDocumentTitle(t *testing.T) {
 	for name, c := range map[string]struct{ title, body, wantTitle, wantBody string }{
 		"note name":       {"", "Text", "N", "Text"},
 		"property":        {"T", "Text", "T", "Text"},
@@ -598,7 +598,7 @@ func TestStyledTitle(t *testing.T) {
 		"both the same":   {"H", "# h\nText", "h", "Text"},
 		"both, different": {"T", "# H\nText", "T", "# H\nText"},
 	} {
-		title, body := styledTitle(vault.Note{Name: "N", Title: c.title, Body: c.body})
+		title, body := documentTitle(vault.Note{Name: "N", Title: c.title, Body: c.body})
 		if title != c.wantTitle || body != c.wantBody {
 			t.Errorf("%s: %q %q", name, title, body)
 		}
