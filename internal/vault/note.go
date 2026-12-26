@@ -48,7 +48,7 @@ type Note struct {
 	Style       string     // the style property: the look of the typeset text, or ""
 	FontSize    int        // the fontsize property, in points; 0 for the usual size
 	Body        string     // the text after the properties
-	Properties  []Property // those paperlink does not use, to print under the title
+	Properties  []Property // those with a value, to print under the title
 	Digest      string     // SHA-256 of the whole file, in hex
 
 	Warnings []string // problems found while reading
@@ -102,7 +102,7 @@ func ParseNote(path string, data []byte) Note {
 			n.Warnings = append(n.Warnings, "the properties are not valid YAML, so they are ignored")
 			fields = nil
 		} else {
-			n.Properties = otherProperties(front)
+			n.Properties = properties(front)
 		}
 	}
 	// Scalars are taken as written, so a title such as 2026 or 1e3 is unchanged.

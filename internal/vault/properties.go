@@ -9,20 +9,25 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Property is a property of a note that paperlink has no use for, printed as
-// it is under the title.
+// Property is a property of a note, printed as it is under the title.
 type Property struct {
 	Name   string   // as written, with a capital
 	Values []string // one, or those of a list
 	List   bool
+	Own    bool // not one that paperlink itself uses
 }
 
 // used are the properties that steer paperlink or are on the cover.
 var used = []string{"print", "files", "title", "description", "date", "id", "source", "from", "wrap", "style", "fontsize"}
 
-// otherProperties returns, in the order written, the properties paperlink does
-// not use that have a value.
-func otherProperties(front string) []Property {
+// HasOwnProperties reports whether the note has properties besides those of
+// paperlink, which is enough for it to be a document without any text.
+func (n Note) HasOwnProperties() bool {
+	return slices.ContainsFunc(n.Properties, func(p Property) bool { return p.Own })
+}
+
+// properties returns, in the order written, the properties that have a value.
+func properties(front string) []Property {
 	var doc yaml.Node
 	if yaml.Unmarshal([]byte(front), &doc) != nil || len(doc.Content) == 0 {
 		return nil
@@ -34,7 +39,7 @@ func otherProperties(front string) []Property {
 	var list []Property
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		key, node := m.Content[i].Value, m.Content[i+1]
-		if key == "" || slices.Contains(used, key) {
+		if key == "" {
 			continue
 		}
 		values := flatten(node)
@@ -43,7 +48,7 @@ func otherProperties(front string) []Property {
 		}
 		r, size := utf8.DecodeRuneInString(key)
 		list = append(list, Property{Name: string(unicode.ToUpper(r)) + key[size:], Values: values,
-			List: node.Kind != yaml.ScalarNode})
+			List: node.Kind != yaml.ScalarNode, Own: !slices.Contains(used, key)})
 	}
 	return list
 }

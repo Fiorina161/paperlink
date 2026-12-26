@@ -67,8 +67,8 @@ func Build(n vault.Note, format vault.Format, o Options) (data []byte, pages int
 	var items []manifestItem
 	var attachments []attachment
 	// The note is the first document, unless it has neither text nor properties
-	// of its own.
-	if strings.TrimSpace(n.Body) != "" || len(n.Properties) > 0 {
+	// besides those of paperlink.
+	if strings.TrimSpace(n.Body) != "" || n.HasOwnProperties() {
 		body, title := n.Body, ""
 		// A styled document opens with its title, and so does one that has
 		// properties to show under it.

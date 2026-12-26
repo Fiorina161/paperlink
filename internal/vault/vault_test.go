@@ -234,22 +234,25 @@ func TestWrapAndStyle(t *testing.T) {
 	}
 }
 
-func TestOtherProperties(t *testing.T) {
+func TestProperties(t *testing.T) {
 	n := ParseNote("/v/n.md", []byte("---\nprint: page\ntitle: T\nrendement: 8 portions\nempty:\nnone: []\nblank: \"\"\ntags: [a, b]\nfiles: *\nami: \"[[Jean Roy|Jean]]\"\nzip: 0042\ncontact:\n  tel: 555\nsource: x\n---\nbody\n"))
 	var got []string
 	for _, p := range n.Properties {
-		got = append(got, fmt.Sprint(p.Name, "=", p.Values, p.List))
+		got = append(got, fmt.Sprint(p.Name, "=", p.Values, p.Own))
 	}
-	want := "Rendement=[8 portions] false; Tags=[a b] true; Ami=[Jean] false; Zip=[0042] false; Contact=[tel: 555] true"
+	want := "Print=[page] false; Title=[T] false; Rendement=[8 portions] true; Tags=[a b] true; Files=[*] false; Ami=[Jean] true; Zip=[0042] true; Contact=[tel: 555] true; Source=[x] false"
 	if s := strings.Join(got, "; "); s != want {
 		t.Errorf("got %s\nwant %s", s, want)
+	}
+	if !n.HasOwnProperties() || ParseNote("/v/n.md", []byte("---\nprint: page\nfiles: all\n---\n")).HasOwnProperties() {
+		t.Error("own properties not told apart")
 	}
 }
 
 func TestFontSize(t *testing.T) {
 	for value, want := range map[string]string{"11": "11 0", "14pt": "14 0", "20": "0 1", "big": "0 1", "": "0 0"} {
 		n := ParseNote("/v/n.md", []byte("---\nfontsize: "+value+"\n---\n"))
-		if got := fmt.Sprint(n.FontSize, " ", len(n.Warnings)); got != want || len(n.Properties) != 0 {
+		if got := fmt.Sprint(n.FontSize, " ", len(n.Warnings)); got != want || n.HasOwnProperties() {
 			t.Errorf("%q: %s %v, want %s", value, got, n.Properties, want)
 		}
 	}

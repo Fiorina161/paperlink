@@ -117,12 +117,11 @@ name order; folders are not entered). Names are relative to the note's folder.
 In a booklet, pages of other documents are shrunk to the half page, and paperlink
 warns when that makes them much smaller. Use `print: page` for scans.
 
-## Your own properties
+## Properties on paper
 
-Every other property of a note is printed under its title, followed by a rule:
-all but `print`, `files`, `title`, `description`, `date`, `id`, `source`, `from`,
-`wrap`, `style` and `fontsize`, which paperlink uses itself. Each has a line of its
-own, aligned left, in the order written. Empty properties are left out.
+The properties of a note are printed under its title, followed by a rule: your own
+and those paperlink uses, such as `print`, `style` or `source`. Each has a line of
+its own, aligned left, in the order written. Empty properties are left out.
 
 ```yaml
 rendement: 8 portions
@@ -135,8 +134,9 @@ cuisson: 2 h
 > Preparation: 20 min<br>
 > Cuisson: 2 h
 
-A note that has such properties opens with its title, and is printed even when it
-has no text. Attached Markdown shows its own properties under its file name.
+A note with properties opens with its title. A note without text is printed as a
+page of its own only when it has properties besides those paperlink uses. Attached
+Markdown shows its properties under its file name.
 
 ## Text size: `fontsize`
 
