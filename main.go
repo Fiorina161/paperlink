@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -138,7 +139,7 @@ func (a *app) run(args []string) error {
 	for i, n := range notes {
 		path := filepath.Join(settings.Output, names[i])
 		fp := doc.Fingerprint(n, n.Print, settings, res, versionString())
-		prints[i] = fingerprinted{path, fp, !*force && doc.StoredFingerprint(path) == fp}
+		prints[i] = fingerprinted{path, fp, !*force && upToDate(path, fp)}
 	}
 	if *dryRun {
 		for i, n := range notes {
@@ -283,6 +284,20 @@ func (a *app) printAll(notes []vault.Note, prints []fingerprinted, s vault.Setti
 		return fmt.Errorf("%d of %d notes could not be printed", failed, len(notes))
 	}
 	return nil
+}
+
+// printedDir is the folder, in the output folder, for the PDFs that are done
+// with: whoever prints them may move them there.
+const printedDir = "Printed"
+
+// upToDate reports whether the PDF for path has been made from this
+// fingerprint. The one in the output folder counts; only when there is none
+// does the one moved to printedDir.
+func upToDate(path, fingerprint string) bool {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		path = filepath.Join(filepath.Dir(path), printedDir, filepath.Base(path))
+	}
+	return doc.StoredFingerprint(path) == fingerprint
 }
 
 // parse reads flags wherever they appear and returns the other arguments.

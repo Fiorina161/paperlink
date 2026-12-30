@@ -57,6 +57,11 @@ in the PDF itself, so there is no other state to keep: delete a PDF to print it
 again, or use `--force` to print everything again (for example after installing a
 font). `--dry-run` shows which notes are `unchanged`.
 
+PDFs that you are done with can be moved to a `Printed` folder inside the output
+folder: paperlink looks there too, so only new and changed notes come out. To
+print one again, delete it from `Printed`. A new version of paperlink still makes
+them all again.
+
 Each PDF also has a property `paperlink-format`, `page` or `booklet`, so that a
 print script can choose the printer settings. For example,
 `exiftool -s3 -paperlink-format note.pdf` shows it.
