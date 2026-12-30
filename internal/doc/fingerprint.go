@@ -17,6 +17,10 @@ import (
 // fingerprintKey is the document property that holds the fingerprint.
 const fingerprintKey = "PaperlinkFingerprint"
 
+// formatKey is the document property that says whether the PDF is printed as
+// pages or as a booklet, for whatever handles it next.
+const formatKey = "paperlink-format"
+
 // Fingerprint identifies what a printout is made of: the note, the files it
 // lists, the images it draws, the settings and the version of paperlink. When it
 // is the same, the PDF would come out the same. Fonts and the tools used to
@@ -68,12 +72,12 @@ func sumFile(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// Stamp records a fingerprint in a PDF.
-func Stamp(data []byte, fingerprint string) (result []byte, err error) {
+// Stamp records a fingerprint and the format, page or booklet, in a PDF.
+func Stamp(data []byte, fingerprint string, format vault.Format) (result []byte, err error) {
 	defer recoverAsError(&err)
 	var out bytes.Buffer
 	err = api.AddProperties(context.Background(), bytes.NewReader(data), &out,
-		map[string]string{fingerprintKey: fingerprint}, nil)
+		map[string]string{fingerprintKey: fingerprint, formatKey: format.String()}, nil)
 	return out.Bytes(), err
 }
 

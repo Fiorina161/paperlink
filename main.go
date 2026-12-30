@@ -260,7 +260,7 @@ func (a *app) printAll(notes []vault.Note, prints []fingerprinted, s vault.Setti
 		}
 		data, pages, err := doc.Build(n, n.Print, options)
 		if err == nil {
-			data, err = doc.Stamp(data, prints[i].fingerprint)
+			data, err = doc.Stamp(data, prints[i].fingerprint, n.Print)
 		}
 		if err == nil {
 			err = writeFile(prints[i].path, data)

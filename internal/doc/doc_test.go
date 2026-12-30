@@ -496,7 +496,7 @@ func TestStamp(t *testing.T) {
 	if StoredFingerprint(out) != "" {
 		t.Error("a fingerprint without a file")
 	}
-	data, err := Stamp(samplePDF(), "abc123")
+	data, err := Stamp(samplePDF(), "abc123", vault.Booklet)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -516,6 +516,10 @@ func TestStamp(t *testing.T) {
 	}
 	if StoredFingerprint(filepath.Join(filepath.Dir(out), "none.pdf")) != "" {
 		t.Error("a fingerprint in a missing file")
+	}
+	props, err := api.Properties(context.Background(), bytes.NewReader(data), nil)
+	if err != nil || props[formatKey] != "booklet" {
+		t.Errorf("format recorded as %q, %v", props[formatKey], err)
 	}
 }
 

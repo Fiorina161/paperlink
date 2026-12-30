@@ -57,6 +57,10 @@ in the PDF itself, so there is no other state to keep: delete a PDF to print it
 again, or use `--force` to print everything again (for example after installing a
 font). `--dry-run` shows which notes are `unchanged`.
 
+Each PDF also has a property `paperlink-format`, `page` or `booklet`, so that a
+print script can choose the printer settings. For example,
+`exiftool -s3 -paperlink-format note.pdf` shows it.
+
 Each document starts on a front side: it is padded with blank pages, numbered like
 the others, to an even number of pages (a multiple of four for a booklet).
 
